@@ -29,6 +29,13 @@ secrets, turn resolution and expiry are authoritative on the backend. The mobile
 client must never access private database tables directly or determine online
 clues/outcomes.
 
+The mobile app currently ships only the explicitly labelled offline benchmark
+fallback for numeric levels. Its AsyncStorage adapter validates a versioned
+profile, persists the fixed secret and guess history for resume, and records
+terminal stats in the same saved state using match IDs for idempotency. Corrupt
+or unsupported saves are not silently replaced; recovery requires an explicit
+user action. The benchmark screen does not display opponent guesses.
+
 ## Environment and deployment
 
 Local configuration is documented in `.env.example`; it contains placeholders
@@ -46,6 +53,7 @@ reimplementing scoring.
 
 ## Remaining implementation
 
-The mobile screens, local persistence, controlled-deduction solver,
-authentication, database schema and friend-room endpoints remain future stages
-from the product specification.
+The controlled-deduction solver, authentication, database schema, authoritative
+friend-room endpoints and online mobile flows remain future stages from the
+product specification. The offline benchmark UI has not yet been exercised on an
+Android emulator or device.

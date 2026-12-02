@@ -25,9 +25,24 @@
 - [x] Exhaustively verify all 720 × 720 three-digit secret/guess pairs.
 - [x] Keep the core platform-neutral and free of presentation/serialization APIs.
 
+## Stage 2 — offline benchmark vertical slice
+
+- [x] Add versioned local persistence with resume and explicit corrupt-save
+      recovery.
+- [x] Implement the interactive tutorial and numeric-level progression.
+- [x] Implement fixed-secret benchmark play, custom keypad, guess history and
+      scratchpad without fabricated opponent turns.
+- [x] Add win/draw/loss/abandoned results, rematch, native sharing and local
+      statistics.
+- [x] Count match results once by ID; preserve tutorial and unlocks when stats
+      are reset.
+- [x] Test benchmark outcomes, restart/resume, duplicate submissions,
+      idempotency, unlocks and recovery.
+- [ ] Complete airplane-mode, restart, back-navigation and rapid-tap checks on
+      an Android emulator or device.
+
 ## Subsequent stages
 
-- [ ] Stage 2: complete the offline benchmark vertical slice.
 - [ ] Stage 3: implement only certified controlled-deduction levels.
 - [ ] Stage 4: implement authoritative backend friend rooms.
 - [ ] Stage 5: connect mobile friend rooms and reconnect behavior.

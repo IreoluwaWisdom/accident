@@ -23,23 +23,36 @@ Last updated: 2026-12-02
       exhaustive code enumeration
 - [x] Add clue-based candidate filtering, duplicate-guess rejection, round
       outcomes and legal solo/friend state transitions
+- [x] Add fixed-code benchmark par outcomes without opponent turns
 - [x] Test level permutation counts and known numeric/mixed scoring fixtures
 - [x] Exhaustively verify scoring symmetry, clue bounds and solved-state
       detection across all 720 × 720 three-digit secret/guess pairs
 - [x] Keep game-core platform-neutral; no presentation or secret-serialization
       functions have been added
-- [ ] Begin Stage 2 offline benchmark vertical slice
+- [x] Implement the offline numeric benchmark loop for Rookie, Challenger and
+      Expert, with no fabricated opponent guesses
+- [x] Add an interactive tutorial, progression locks, accessible keypad,
+      scrollable clue history, scratchpad, results, sharing and local stats
+- [x] Persist a schema-versioned local profile and resumable match; validate
+      saved data and require explicit recovery for corrupt/unsupported saves
+- [x] Count completed results idempotently by match ID and preserve tutorial
+      progress/unlocks when resetting statistics
+- [x] Test win/draw/loss, resume, duplicate submissions, idempotency, unlocks,
+      abandonment, scratchpad and recovery behavior
+- [x] Verify lint, formatting, type checks, tests and Android bundle export
+- [ ] Run airplane-mode, restart, back-navigation and rapid-tap checks on an
+      Android emulator or device
 
 ## Known limitations
 
-The controlled solver, persistence, game screens, authentication, database
-schema, multiplayer and production deployment are not implemented yet. The
-optional Cipher rules are available in the core for validation/testing but are
-not enabled in the app; no controlled paths are certified yet. The
-Android application ID is a development placeholder. Android bundle export
-succeeded, but no emulator or device is available to run the screen. EAS
-account/project setup and staging service configuration require the project
-owner's environment.
+The controlled solver, authentication, database schema, multiplayer and
+production deployment are not implemented yet. Numeric solo is explicitly
+labelled as the offline benchmark fallback; no controlled paths are certified.
+Cipher rules remain in the core for validation/testing but are not enabled in
+the app. Android bundle export succeeded, but no emulator or device is available
+for UI/airplane-mode testing. The Android application ID is a development
+placeholder. EAS account/project setup and staging service configuration require
+the project owner's environment.
 
 `npm audit` reports three moderate advisories through
 `expo -> @expo/fingerprint -> minimatch@10.2.6`. The suggested forced audit fix

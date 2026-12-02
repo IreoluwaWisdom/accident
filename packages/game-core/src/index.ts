@@ -11,6 +11,12 @@ export type Rules = Readonly<{
   friendMaxRounds: number;
 }>;
 
+export type LevelDefinition = Rules &
+  Readonly<{
+    label: string;
+    progression: "standard" | "optional";
+  }>;
+
 export type Clue = Readonly<{
   dead: number;
   injured: number;
@@ -44,6 +50,8 @@ export class GameError extends Error {
 const levelDefinitions = [
   {
     id: "digits-3",
+    label: "Rookie",
+    progression: "standard",
     version: 1,
     length: 3,
     alphabet: "0123456789",
@@ -52,6 +60,8 @@ const levelDefinitions = [
   },
   {
     id: "digits-4",
+    label: "Challenger",
+    progression: "standard",
     version: 1,
     length: 4,
     alphabet: "0123456789",
@@ -60,6 +70,8 @@ const levelDefinitions = [
   },
   {
     id: "digits-5",
+    label: "Expert",
+    progression: "standard",
     version: 1,
     length: 5,
     alphabet: "0123456789",
@@ -68,17 +80,23 @@ const levelDefinitions = [
   },
   {
     id: "mixed-4",
+    label: "Cipher",
+    progression: "optional",
     version: 1,
     length: 4,
     alphabet: "0123456789ABCDEF",
     soloPar: 9,
     friendMaxRounds: 14,
   },
-] as const satisfies readonly Rules[];
+] as const satisfies readonly LevelDefinition[];
 
-export const LEVELS: readonly Rules[] = Object.freeze(
+export const LEVELS: readonly LevelDefinition[] = Object.freeze(
   levelDefinitions.map((rules) => Object.freeze(rules)),
 );
+
+export function getLevelDefinition(id: string): LevelDefinition | undefined {
+  return LEVELS.find((level) => level.id === id);
+}
 
 export type SoloMatchState =
   "setup" | "playing" | "won" | "lost" | "draw" | "abandoned";
@@ -123,6 +141,17 @@ export type FriendRoundOutcome =
       outcome: "draw";
       winner: null;
     }>;
+
+export type BenchmarkRoundInput = Readonly<{
+  round: number;
+  clue: Clue;
+}>;
+
+export type BenchmarkRoundOutcome =
+  | Readonly<{ status: "playing" }>
+  | Readonly<{ status: "won" }>
+  | Readonly<{ status: "draw" }>
+  | Readonly<{ status: "lost" }>;
 
 export function isValidRules(rules: Rules): boolean {
   if (typeof rules !== "object" || rules === null) {
@@ -325,6 +354,25 @@ export function evaluateSoloRound(
     return { status: "draw" };
   }
   return { status: "lost", winner: "computer" };
+}
+
+export function evaluateBenchmarkRound(
+  round: BenchmarkRoundInput,
+  rules: Rules,
+): BenchmarkRoundOutcome {
+  assertValidRules(rules);
+  assertValidRound(round.round, rules.soloPar);
+  assertValidClue(round.clue, rules);
+
+  if (round.round === rules.soloPar) {
+    return isSolved(round.clue, rules)
+      ? { status: "draw" }
+      : { status: "lost" };
+  }
+
+  return isSolved(round.clue, rules)
+    ? { status: "won" }
+    : { status: "playing" };
 }
 
 export function evaluateFriendRound(

@@ -8,6 +8,7 @@ import {
   canTransitionFriendState,
   canTransitionSoloState,
   enumerateCodes,
+  evaluateBenchmarkRound,
   evaluateFriendRound,
   evaluateSoloRound,
   filterCandidates,
@@ -39,8 +40,19 @@ function assertGameError(action: () => unknown, code: GameErrorCode): void {
 test("defines versioned numeric and mixed-symbol levels", () => {
   assert.deepEqual(
     LEVELS.map(
-      ({ id, version, length, alphabet, soloPar, friendMaxRounds }) => ({
+      ({
         id,
+        label,
+        progression,
+        version,
+        length,
+        alphabet,
+        soloPar,
+        friendMaxRounds,
+      }) => ({
+        id,
+        label,
+        progression,
         version,
         length,
         alphabet,
@@ -51,6 +63,8 @@ test("defines versioned numeric and mixed-symbol levels", () => {
     [
       {
         id: "digits-3",
+        label: "Rookie",
+        progression: "standard",
         version: 1,
         length: 3,
         alphabet: "0123456789",
@@ -59,6 +73,8 @@ test("defines versioned numeric and mixed-symbol levels", () => {
       },
       {
         id: "digits-4",
+        label: "Challenger",
+        progression: "standard",
         version: 1,
         length: 4,
         alphabet: "0123456789",
@@ -67,6 +83,8 @@ test("defines versioned numeric and mixed-symbol levels", () => {
       },
       {
         id: "digits-5",
+        label: "Expert",
+        progression: "standard",
         version: 1,
         length: 5,
         alphabet: "0123456789",
@@ -75,6 +93,8 @@ test("defines versioned numeric and mixed-symbol levels", () => {
       },
       {
         id: "mixed-4",
+        label: "Cipher",
+        progression: "optional",
         version: 1,
         length: 4,
         alphabet: "0123456789ABCDEF",
@@ -272,6 +292,35 @@ test("evaluates controlled solo rounds without permitting an early bot solve", (
         rules,
       ),
     "BOT_FAILED_TO_SOLVE",
+  );
+});
+
+test("evaluates fixed-code benchmark par outcomes without opponent guesses", () => {
+  const rules = getRules("digits-3");
+  const unsolved: Clue = { dead: 0, injured: 0 };
+  const solved: Clue = { dead: 3, injured: 0 };
+
+  assert.deepEqual(
+    evaluateBenchmarkRound({ round: 1, clue: unsolved }, rules),
+    {
+      status: "playing",
+    },
+  );
+  assert.deepEqual(evaluateBenchmarkRound({ round: 1, clue: solved }, rules), {
+    status: "won",
+  });
+  assert.deepEqual(
+    evaluateBenchmarkRound({ round: rules.soloPar, clue: solved }, rules),
+    { status: "draw" },
+  );
+  assert.deepEqual(
+    evaluateBenchmarkRound({ round: rules.soloPar, clue: unsolved }, rules),
+    { status: "lost" },
+  );
+  assertGameError(
+    () =>
+      evaluateBenchmarkRound({ round: rules.soloPar + 1, clue: solved }, rules),
+    "INVALID_ROUND",
   );
 });
 

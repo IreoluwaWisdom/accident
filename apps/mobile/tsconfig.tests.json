@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node"]
+  },
+  "include": [
+    "src/features/local/local-data.ts",
+    "src/features/local/local-store.ts",
+    "tests/**/*.ts"
+  ],
+  "exclude": ["node_modules"]
+}
