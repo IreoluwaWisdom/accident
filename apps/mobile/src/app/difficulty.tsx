@@ -1,5 +1,4 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
 import { Text } from "react-native";
 
 import { LEVELS } from "@accident/game-core";
@@ -13,9 +12,7 @@ const numericLevels = LEVELS.filter(
 
 export default function DifficultyScreen() {
   const router = useRouter();
-  const { snapshot, store } = useLocalStore();
-  const [startingLevel, setStartingLevel] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { snapshot } = useLocalStore();
   const data = snapshot.data;
   if (!data) {
     return null;
@@ -23,26 +20,21 @@ export default function DifficultyScreen() {
 
   const activeMatch = data.activeMatch?.status === "playing";
 
-  async function startLevel(levelId: string): Promise<void> {
-    setStartingLevel(levelId);
-    setError(null);
-    try {
-      await store.startBenchmark(levelId);
-      router.replace("/play");
-    } catch (startError) {
-      console.error("Unable to start benchmark match", startError);
-      setError("The match could not be started. Please try again.");
-    } finally {
-      setStartingLevel(null);
-    }
-  }
-
   return (
     <Page>
       <PageTitle
         title="Choose a level"
-        subtitle="Win or draw to unlock the next numeric level."
+        subtitle="Each level uses a certified hard path. Win or draw to unlock the next numeric level."
       />
+      {!data.tutorialCompleted ? (
+        <Panel>
+          <Text>Complete or skip the tutorial to unlock Rookie.</Text>
+          <ActionButton
+            title="Go to tutorial"
+            onPress={() => router.replace("/tutorial")}
+          />
+        </Panel>
+      ) : null}
       {activeMatch ? (
         <Panel>
           <Text style={{ color: "#41473c", fontSize: 16, lineHeight: 23 }}>
@@ -68,17 +60,19 @@ export default function DifficultyScreen() {
               {level.label}
             </Text>
             <Text>
-              Digits 0–9 · {level.length} distinct · par {level.soloPar} guesses
+              Digits 0–9 · {level.length} distinct · bot target {level.soloPar}{" "}
+              rounds
             </Text>
             {unlocked ? (
               <ActionButton
-                title={
-                  startingLevel === level.id
-                    ? "Starting…"
-                    : `Play ${level.label}`
+                title={`Set secret for ${level.label}`}
+                onPress={() =>
+                  router.push({
+                    pathname: "/setup",
+                    params: { rulesId: level.id },
+                  })
                 }
-                onPress={() => void startLevel(level.id)}
-                disabled={activeMatch || startingLevel !== null}
+                disabled={activeMatch || !data.tutorialCompleted}
               />
             ) : (
               <Text style={{ color: "#66705a", fontSize: 14 }}>
@@ -88,11 +82,6 @@ export default function DifficultyScreen() {
           </Panel>
         );
       })}
-      {error ? (
-        <Text accessibilityRole="alert" style={{ color: "#a12622" }}>
-          {error}
-        </Text>
-      ) : null}
     </Page>
   );
 }

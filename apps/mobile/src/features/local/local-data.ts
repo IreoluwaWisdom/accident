@@ -1,7 +1,9 @@
 import {
+  GameError,
   LEVELS,
   assertNewGuess,
   evaluateBenchmarkRound,
+  evaluateSoloRound,
   generateCode,
   getLevelDefinition,
   isValidClue,
@@ -13,10 +15,19 @@ import type {
   GuessRecord,
   LevelDefinition,
   RandomSource,
+  Rules,
+  SoloRoundOutcome,
 } from "@accident/game-core";
+import {
+  STRATEGY_VERSION,
+  SolverError,
+  createControlledDuelPlan,
+  verifyControlledDuelPlan,
+} from "@accident/solver";
+import type { ControlledDuelPlan } from "@accident/solver";
 
 export const LOCAL_DATA_KEY = "accident.local-state";
-export const LOCAL_DATA_VERSION = 1;
+export const LOCAL_DATA_VERSION = 2;
 
 export type ScratchMark = "possible" | "eliminated";
 export type BenchmarkStatus = "playing" | "won" | "draw" | "lost" | "abandoned";
@@ -33,6 +44,32 @@ export type BenchmarkMatch = Readonly<{
   startedAt: number;
   finishedAt: number | null;
 }>;
+
+export type ControlledRoundRecord = Readonly<{
+  round: number;
+  humanGuess: string;
+  humanClue: Clue;
+  botGuess: string;
+  botClue: Clue;
+}>;
+
+export type ControlledMatch = Readonly<{
+  id: string;
+  mode: "controlled";
+  rulesId: string;
+  rulesVersion: number;
+  plan: ControlledDuelPlan;
+  humanSecret: string;
+  computerSecret: string;
+  rounds: readonly ControlledRoundRecord[];
+  scratchpad: Readonly<Record<string, ScratchMark>>;
+  status: BenchmarkStatus;
+  abandonReason: "player" | "technical-error" | null;
+  startedAt: number;
+  finishedAt: number | null;
+}>;
+
+export type SoloMatch = BenchmarkMatch | ControlledMatch;
 
 export type LevelStats = Readonly<{
   gamesPlayed: number;
@@ -52,13 +89,14 @@ export type LocalAppData = Readonly<{
   tutorialCompleted: boolean;
   unlockedLevelIds: readonly string[];
   stats: LocalStats;
-  activeMatch: BenchmarkMatch | null;
+  activeMatch: SoloMatch | null;
 }>;
 
 export type LocalStoreErrorCode =
   | "CORRUPT_DATA"
   | "UNSUPPORTED_VERSION"
   | "UNSUPPORTED_RULES"
+  | "UNSUPPORTED_STRATEGY"
   | "LEVEL_UNAVAILABLE"
   | "LEVEL_LOCKED"
   | "TUTORIAL_REQUIRED"
@@ -103,24 +141,46 @@ export function parseAppData(value: unknown): LocalAppData {
   if (!isRecord(value)) {
     throw new LocalStoreError("CORRUPT_DATA");
   }
-  if (value.schemaVersion !== LOCAL_DATA_VERSION) {
+  const isLegacyData = value.schemaVersion === 1;
+  const appData =
+    value.schemaVersion === 1
+      ? { ...value, schemaVersion: LOCAL_DATA_VERSION }
+      : value;
+  if (
+    appData.schemaVersion !== LOCAL_DATA_VERSION &&
+    appData.schemaVersion !== 1
+  ) {
     throw new LocalStoreError(
-      typeof value.schemaVersion === "number"
+      typeof appData.schemaVersion === "number"
         ? "UNSUPPORTED_VERSION"
         : "CORRUPT_DATA",
     );
   }
-  if (typeof value.tutorialCompleted !== "boolean") {
+  if (typeof appData.tutorialCompleted !== "boolean") {
     throw new LocalStoreError("CORRUPT_DATA");
   }
 
-  const unlockedLevelIds = parseUniqueStrings(value.unlockedLevelIds);
-  validateUnlockedLevels(value.tutorialCompleted, unlockedLevelIds);
-  const stats = parseStats(value.stats);
-  const activeMatch =
-    value.activeMatch === null
-      ? null
-      : parseBenchmarkMatch(value.activeMatch, stats.countedMatchIds);
+  const unlockedLevelIds = parseUniqueStrings(appData.unlockedLevelIds);
+  validateUnlockedLevels(appData.tutorialCompleted, unlockedLevelIds);
+  const stats = parseStats(appData.stats);
+  let activeMatch: SoloMatch | null;
+  if (appData.activeMatch === null) {
+    activeMatch = null;
+  } else if (
+    isRecord(appData.activeMatch) &&
+    (appData.activeMatch.mode === "benchmark" ||
+      (isLegacyData && appData.activeMatch.mode === undefined))
+  ) {
+    activeMatch = parseBenchmarkMatch(
+      { ...appData.activeMatch, mode: "benchmark" },
+      stats.countedMatchIds,
+    );
+  } else {
+    activeMatch = parseControlledMatch(
+      appData.activeMatch,
+      stats.countedMatchIds,
+    );
+  }
   const totalGamesPlayed = Object.values(stats.byLevel).reduce(
     (total, levelStats) => total + levelStats.gamesPlayed,
     0,
@@ -139,7 +199,7 @@ export function parseAppData(value: unknown): LocalAppData {
 
   return {
     schemaVersion: LOCAL_DATA_VERSION,
-    tutorialCompleted: value.tutorialCompleted,
+    tutorialCompleted: appData.tutorialCompleted,
     unlockedLevelIds,
     stats,
     activeMatch,
@@ -170,22 +230,7 @@ export function startBenchmarkMatch(
   random: RandomSource,
 ): LocalAppData {
   const level = getStandardLevel(rulesId);
-  if (!data.tutorialCompleted) {
-    throw new LocalStoreError("TUTORIAL_REQUIRED");
-  }
-  if (!data.unlockedLevelIds.includes(rulesId)) {
-    throw new LocalStoreError("LEVEL_LOCKED");
-  }
-  if (data.activeMatch?.status === "playing") {
-    throw new LocalStoreError("ACTIVE_MATCH_EXISTS");
-  }
-  if (
-    matchId.trim().length === 0 ||
-    data.stats.countedMatchIds.includes(matchId)
-  ) {
-    throw new LocalStoreError("INVALID_MATCH_ID");
-  }
-  assertTimestamp(now);
+  assertCanStartMatch(data, rulesId, matchId, now);
 
   const activeMatch: BenchmarkMatch = {
     id: matchId,
@@ -202,13 +247,42 @@ export function startBenchmarkMatch(
   return parseAppData({ ...data, activeMatch });
 }
 
+export function startControlledMatch(
+  data: LocalAppData,
+  rulesId: string,
+  matchId: string,
+  humanSecret: string,
+  now: number,
+  random: RandomSource,
+): LocalAppData {
+  const level = getStandardLevel(rulesId);
+  assertCanStartMatch(data, rulesId, matchId, now);
+  const plan = createControlledDuelPlan(level, humanSecret, random);
+  const activeMatch: ControlledMatch = {
+    id: matchId,
+    mode: "controlled",
+    rulesId: level.id,
+    rulesVersion: level.version,
+    plan,
+    humanSecret,
+    computerSecret: generateCode(level, random),
+    rounds: [],
+    scratchpad: {},
+    status: "playing",
+    abandonReason: null,
+    startedAt: now,
+    finishedAt: null,
+  };
+  return parseAppData({ ...data, activeMatch });
+}
+
 export function submitBenchmarkGuess(
   data: LocalAppData,
   code: string,
   now: number,
 ): LocalAppData {
   const match = getActiveMatch(data);
-  if (match.status !== "playing") {
+  if (match.mode !== "benchmark" || match.status !== "playing") {
     throw new LocalStoreError("MATCH_NOT_PLAYING");
   }
   const rules = getMatchRules(match);
@@ -232,6 +306,93 @@ export function submitBenchmarkGuess(
   return outcome.status === "playing"
     ? parseAppData(nextData)
     : recordCompletedMatchOnce(nextData, completedMatch);
+}
+
+export function submitSoloGuess(
+  data: LocalAppData,
+  code: string,
+  now: number,
+): LocalAppData {
+  const match = getActiveMatch(data);
+  return match.mode === "benchmark"
+    ? submitBenchmarkGuess(data, code, now)
+    : submitControlledGuess(data, match, code, now);
+}
+
+function submitControlledGuess(
+  data: LocalAppData,
+  match: ControlledMatch,
+  code: string,
+  now: number,
+): LocalAppData {
+  if (match.status !== "playing") {
+    throw new LocalStoreError("MATCH_NOT_PLAYING");
+  }
+  const rules = getMatchRules(match);
+  const previousGuesses: GuessRecord[] = match.rounds.map((round) => ({
+    code: round.humanGuess,
+    clue: round.humanClue,
+  }));
+  assertNewGuess(code, rules, previousGuesses);
+
+  const round = match.rounds.length + 1;
+  const botGuess = match.plan.probes[round - 1];
+  if (botGuess === undefined) {
+    return abandonControlledForTechnicalError(data, match, now);
+  }
+
+  try {
+    const humanClue = scoreGuess(match.computerSecret, code, rules);
+    const botClue = scoreGuess(match.humanSecret, botGuess, rules);
+    const outcome = evaluateSoloRound(
+      { round, humanClue, computerClue: botClue },
+      rules,
+    );
+    const finishedAt = outcome.status === "playing" ? null : now;
+    if (finishedAt !== null) {
+      assertTimestamp(finishedAt);
+    }
+
+    const completedMatch: ControlledMatch = {
+      ...match,
+      rounds: [
+        ...match.rounds,
+        { round, humanGuess: code, humanClue, botGuess, botClue },
+      ],
+      status: outcome.status,
+      abandonReason: null,
+      finishedAt,
+    };
+    const nextData: LocalAppData = {
+      ...data,
+      activeMatch: completedMatch,
+    };
+    return outcome.status === "playing"
+      ? parseAppData(nextData)
+      : recordCompletedMatchOnce(nextData, completedMatch);
+  } catch (error) {
+    if (!(error instanceof GameError)) {
+      throw error;
+    }
+    return abandonControlledForTechnicalError(data, match, now);
+  }
+}
+
+function abandonControlledForTechnicalError(
+  data: LocalAppData,
+  match: ControlledMatch,
+  now: number,
+): LocalAppData {
+  assertTimestamp(now);
+  return parseAppData({
+    ...data,
+    activeMatch: {
+      ...match,
+      status: "abandoned",
+      abandonReason: "technical-error",
+      finishedAt: now,
+    },
+  });
 }
 
 export function toggleScratchpadMark(
@@ -272,9 +433,18 @@ export function abandonActiveMatch(
     throw new LocalStoreError("MATCH_NOT_PLAYING");
   }
   assertTimestamp(now);
+  const activeMatch =
+    match.mode === "controlled"
+      ? {
+          ...match,
+          status: "abandoned" as const,
+          abandonReason: "player" as const,
+          finishedAt: now,
+        }
+      : { ...match, status: "abandoned" as const, finishedAt: now };
   return parseAppData({
     ...data,
-    activeMatch: { ...match, status: "abandoned", finishedAt: now },
+    activeMatch,
   });
 }
 
@@ -301,7 +471,7 @@ export function resetLocalStats(data: LocalAppData): LocalAppData {
 
 function recordCompletedMatchOnce(
   data: LocalAppData,
-  match: BenchmarkMatch,
+  match: SoloMatch,
 ): LocalAppData {
   if (match.status === "playing" || match.status === "abandoned") {
     throw new LocalStoreError("MATCH_NOT_PLAYING");
@@ -319,7 +489,10 @@ function recordCompletedMatchOnce(
     draws: previous.draws + Number(match.status === "draw"),
     losses: previous.losses + Number(match.status === "lost"),
     bestSolvedAttempts: solved
-      ? Math.min(previous.bestSolvedAttempts ?? Infinity, match.guesses.length)
+      ? Math.min(
+          previous.bestSolvedAttempts ?? Infinity,
+          getAttemptCount(match),
+        )
       : previous.bestSolvedAttempts,
   };
   const unlockedLevelIds = unlockNextLevel(
@@ -439,17 +612,7 @@ function parseBenchmarkMatch(
     throw new LocalStoreError("CORRUPT_DATA");
   }
 
-  const scratchpad: Record<string, ScratchMark> = {};
-  const alphabet = [...level.alphabet];
-  for (const [symbol, mark] of Object.entries(value.scratchpad)) {
-    if (
-      !alphabet.includes(symbol) ||
-      (mark !== "possible" && mark !== "eliminated")
-    ) {
-      throw new LocalStoreError("CORRUPT_DATA");
-    }
-    scratchpad[symbol] = mark;
-  }
+  const scratchpad = parseScratchpad(value.scratchpad, level);
 
   const lastOutcome =
     guesses.length === 0
@@ -495,6 +658,234 @@ function parseBenchmarkMatch(
     startedAt: value.startedAt,
     finishedAt: value.finishedAt,
   };
+}
+
+function parseControlledMatch(
+  value: unknown,
+  countedMatchIds: readonly string[],
+): ControlledMatch {
+  if (
+    !isRecord(value) ||
+    value.mode !== "controlled" ||
+    typeof value.rulesId !== "string" ||
+    !isPositiveInteger(value.rulesVersion) ||
+    typeof value.id !== "string" ||
+    value.id.trim().length === 0 ||
+    typeof value.humanSecret !== "string" ||
+    typeof value.computerSecret !== "string" ||
+    !isNonNegativeInteger(value.startedAt) ||
+    !(value.finishedAt === null || isNonNegativeInteger(value.finishedAt)) ||
+    !isBenchmarkStatus(value.status) ||
+    !isRecord(value.scratchpad) ||
+    !Array.isArray(value.rounds)
+  ) {
+    throw new LocalStoreError("CORRUPT_DATA");
+  }
+
+  const level = getLevelDefinition(value.rulesId);
+  if (
+    !level ||
+    level.progression !== "standard" ||
+    level.version !== value.rulesVersion
+  ) {
+    throw new LocalStoreError("UNSUPPORTED_RULES");
+  }
+  if (
+    !isValidCode(value.humanSecret, level) ||
+    !isValidCode(value.computerSecret, level)
+  ) {
+    throw new LocalStoreError("CORRUPT_DATA");
+  }
+
+  const plan = parseControlledPlan(value.plan, level, value.humanSecret);
+  const { rounds, lastOutcome } = parseControlledRounds(
+    value.rounds,
+    plan,
+    value.humanSecret,
+    value.computerSecret,
+    level,
+  );
+  const scratchpad = parseScratchpad(value.scratchpad, level);
+  const abandonReason = value.abandonReason;
+  if (
+    abandonReason !== null &&
+    abandonReason !== "player" &&
+    abandonReason !== "technical-error"
+  ) {
+    throw new LocalStoreError("CORRUPT_DATA");
+  }
+
+  const isCounted = countedMatchIds.includes(value.id);
+  const isTerminal = value.status !== "playing" && value.status !== "abandoned";
+  if (
+    value.startedAt > (value.finishedAt ?? value.startedAt) ||
+    (value.status === "playing" &&
+      (value.finishedAt !== null ||
+        rounds.length >= level.soloPar ||
+        (lastOutcome !== null && lastOutcome.status !== "playing") ||
+        isCounted ||
+        abandonReason !== null)) ||
+    (value.status === "won" &&
+      (lastOutcome?.status !== "won" ||
+        !isCounted ||
+        abandonReason !== null)) ||
+    (value.status === "draw" &&
+      (lastOutcome?.status !== "draw" ||
+        !isCounted ||
+        abandonReason !== null)) ||
+    (value.status === "lost" &&
+      (lastOutcome?.status !== "lost" ||
+        !isCounted ||
+        abandonReason !== null)) ||
+    (value.status === "abandoned" &&
+      (value.finishedAt === null ||
+        rounds.length >= level.soloPar ||
+        (lastOutcome !== null && lastOutcome.status !== "playing") ||
+        isCounted ||
+        abandonReason === null)) ||
+    (isTerminal && value.finishedAt === null)
+  ) {
+    throw new LocalStoreError("CORRUPT_DATA");
+  }
+
+  return {
+    id: value.id,
+    mode: "controlled",
+    rulesId: level.id,
+    rulesVersion: level.version,
+    plan,
+    humanSecret: value.humanSecret,
+    computerSecret: value.computerSecret,
+    rounds,
+    scratchpad,
+    status: value.status,
+    abandonReason,
+    startedAt: value.startedAt,
+    finishedAt: value.finishedAt,
+  };
+}
+
+function parseControlledPlan(
+  value: unknown,
+  rules: LevelDefinition,
+  humanSecret: string,
+): ControlledDuelPlan {
+  if (
+    !isRecord(value) ||
+    typeof value.rulesId !== "string" ||
+    !isPositiveInteger(value.rulesVersion) ||
+    typeof value.strategyVersion !== "string" ||
+    !isPositiveInteger(value.finishRound)
+  ) {
+    throw new LocalStoreError("CORRUPT_DATA");
+  }
+  if (value.strategyVersion !== STRATEGY_VERSION) {
+    throw new LocalStoreError("UNSUPPORTED_STRATEGY");
+  }
+  const plan: ControlledDuelPlan = {
+    rulesId: value.rulesId,
+    rulesVersion: value.rulesVersion,
+    strategyVersion: value.strategyVersion,
+    finishRound: value.finishRound,
+    probes: parseUniqueStrings(value.probes),
+  };
+  try {
+    verifyControlledDuelPlan(rules, humanSecret, plan);
+  } catch (error) {
+    if (error instanceof SolverError) {
+      throw new LocalStoreError("CORRUPT_DATA");
+    }
+    throw error;
+  }
+  return plan;
+}
+
+function parseControlledRounds(
+  value: readonly unknown[],
+  plan: ControlledDuelPlan,
+  humanSecret: string,
+  computerSecret: string,
+  rules: LevelDefinition,
+): Readonly<{
+  rounds: ControlledRoundRecord[];
+  lastOutcome: SoloRoundOutcome | null;
+}> {
+  if (value.length > rules.soloPar) {
+    throw new LocalStoreError("CORRUPT_DATA");
+  }
+
+  const rounds: ControlledRoundRecord[] = [];
+  const humanGuesses = new Set<string>();
+  let lastOutcome: SoloRoundOutcome | null = null;
+  for (let index = 0; index < value.length; index += 1) {
+    const item = value[index];
+    if (
+      !isRecord(item) ||
+      item.round !== index + 1 ||
+      typeof item.humanGuess !== "string" ||
+      typeof item.botGuess !== "string" ||
+      !isValidCode(item.humanGuess, rules) ||
+      !isValidCode(item.botGuess, rules) ||
+      humanGuesses.has(item.humanGuess) ||
+      item.botGuess !== plan.probes[index]
+    ) {
+      throw new LocalStoreError("CORRUPT_DATA");
+    }
+
+    const humanClue = parseClue(item.humanClue, rules);
+    const botClue = parseClue(item.botClue, rules);
+    const expectedHumanClue = scoreGuess(
+      computerSecret,
+      item.humanGuess,
+      rules,
+    );
+    const expectedBotClue = scoreGuess(humanSecret, item.botGuess, rules);
+    if (
+      humanClue.dead !== expectedHumanClue.dead ||
+      humanClue.injured !== expectedHumanClue.injured ||
+      botClue.dead !== expectedBotClue.dead ||
+      botClue.injured !== expectedBotClue.injured ||
+      (lastOutcome !== null && lastOutcome.status !== "playing")
+    ) {
+      throw new LocalStoreError("CORRUPT_DATA");
+    }
+
+    lastOutcome = safelyEvaluateControlledRound(
+      index + 1,
+      humanClue,
+      botClue,
+      rules,
+    );
+    rounds.push({
+      round: index + 1,
+      humanGuess: item.humanGuess,
+      humanClue,
+      botGuess: item.botGuess,
+      botClue,
+    });
+    humanGuesses.add(item.humanGuess);
+  }
+
+  return { rounds, lastOutcome };
+}
+
+function safelyEvaluateControlledRound(
+  round: number,
+  humanClue: Clue,
+  botClue: Clue,
+  rules: Rules,
+): SoloRoundOutcome {
+  try {
+    return evaluateSoloRound(
+      { round, humanClue, computerClue: botClue },
+      rules,
+    );
+  } catch (error) {
+    if (error instanceof GameError) {
+      throw new LocalStoreError("CORRUPT_DATA");
+    }
+    throw error;
+  }
 }
 
 function parseGuessHistory(
@@ -550,6 +941,27 @@ function parseClue(value: unknown, rules: LevelDefinition): Clue {
   return clue;
 }
 
+function parseScratchpad(
+  value: unknown,
+  rules: LevelDefinition,
+): Record<string, ScratchMark> {
+  if (!isRecord(value)) {
+    throw new LocalStoreError("CORRUPT_DATA");
+  }
+  const scratchpad: Record<string, ScratchMark> = {};
+  const alphabet = [...rules.alphabet];
+  for (const [symbol, mark] of Object.entries(value)) {
+    if (
+      !alphabet.includes(symbol) ||
+      (mark !== "possible" && mark !== "eliminated")
+    ) {
+      throw new LocalStoreError("CORRUPT_DATA");
+    }
+    scratchpad[symbol] = mark;
+  }
+  return scratchpad;
+}
+
 function validateUnlockedLevels(
   tutorialCompleted: boolean,
   unlockedLevelIds: readonly string[],
@@ -588,7 +1000,7 @@ function getStandardLevel(id: string): LevelDefinition {
   return level;
 }
 
-function getMatchRules(match: BenchmarkMatch): LevelDefinition {
+function getMatchRules(match: SoloMatch): LevelDefinition {
   const level = getStandardLevel(match.rulesId);
   if (level.version !== match.rulesVersion) {
     throw new LocalStoreError("UNSUPPORTED_RULES");
@@ -596,11 +1008,41 @@ function getMatchRules(match: BenchmarkMatch): LevelDefinition {
   return level;
 }
 
-function getActiveMatch(data: LocalAppData): BenchmarkMatch {
+function getActiveMatch(data: LocalAppData): SoloMatch {
   if (!data.activeMatch) {
     throw new LocalStoreError("NO_ACTIVE_MATCH");
   }
   return data.activeMatch;
+}
+
+function getAttemptCount(match: SoloMatch): number {
+  return match.mode === "benchmark"
+    ? match.guesses.length
+    : match.rounds.length;
+}
+
+function assertCanStartMatch(
+  data: LocalAppData,
+  rulesId: string,
+  matchId: string,
+  now: number,
+): void {
+  if (!data.tutorialCompleted) {
+    throw new LocalStoreError("TUTORIAL_REQUIRED");
+  }
+  if (!data.unlockedLevelIds.includes(rulesId)) {
+    throw new LocalStoreError("LEVEL_LOCKED");
+  }
+  if (data.activeMatch?.status === "playing") {
+    throw new LocalStoreError("ACTIVE_MATCH_EXISTS");
+  }
+  if (
+    matchId.trim().length === 0 ||
+    data.stats.countedMatchIds.includes(matchId)
+  ) {
+    throw new LocalStoreError("INVALID_MATCH_ID");
+  }
+  assertTimestamp(now);
 }
 
 function emptyLevelStats(): LevelStats {

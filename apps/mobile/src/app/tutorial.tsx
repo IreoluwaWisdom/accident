@@ -144,8 +144,10 @@ export default function TutorialScreen() {
         />
       </Panel>
       <Text>
-        In benchmark mode, solve before par to win, solve on par to draw, or run
-        out of guesses to lose. Your match is saved on this device.
+        In a controlled duel, solve the computer's code before the bot reaches
+        your secret to win. Solve on the final round for a draw; otherwise the
+        bot wins. A benchmark fallback has no bot and uses the same par limit.
+        Your match is saved on this device.
       </Text>
       {error ? (
         <Text accessibilityRole="alert" style={{ color: "#a12622" }}>

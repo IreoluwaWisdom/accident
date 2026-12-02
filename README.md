@@ -57,13 +57,15 @@ ID is a development placeholder and must be checked/replaced before release.
 
 ## Current gameplay
 
-The mobile app includes an offline tutorial and a resumable fixed-code
-benchmark for the Rookie, Challenger and Expert numeric levels. It reports
-truthful Dead/Injured clues, supports a custom keypad and scratchpad, and stores
-local stats/progression on-device. This is explicitly a benchmark, not a
-computer opponent; it shows no fabricated opponent guesses. Cipher, certified
-controlled-deduction play and online friend rooms are not enabled.
+The mobile app includes an offline tutorial and resumable controlled computer
+duels for the Rookie, Challenger and Expert numeric levels. Each enabled level
+uses a certified minimax hard path mapped bijectively to the human's locked
+secret; both sides receive clues scored by the shared game core. If a level has
+no supported certified path, setup offers the clearly labelled fixed-code
+benchmark fallback. Plans and progress are stored on-device. Cipher and online
+friend rooms are not enabled.
 
-Run `npm test` for the game-core, API and local-persistence suites. The Android
-bundle exports successfully, but emulator/device, airplane-mode and back
-navigation checks remain pending.
+Run `npm test` for the game-core, solver certification, API and local
+persistence suites. The solver's certification scope and measurements are
+recorded in [`docs/SOLVER_REPORT.md`](docs/SOLVER_REPORT.md). Android
+emulator/device, airplane-mode and back-navigation checks remain pending.

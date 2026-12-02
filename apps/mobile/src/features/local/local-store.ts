@@ -1,16 +1,19 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { generateCode, getLevelDefinition } from "@accident/game-core";
 import type { RandomSource } from "@accident/game-core";
 
 import {
   LOCAL_DATA_KEY,
+  LocalStoreError,
   abandonActiveMatch,
   completeTutorial,
   createInitialAppData,
   parsePersistedAppData,
   recordActiveMatchResult,
   resetLocalStats,
+  startControlledMatch,
   startBenchmarkMatch,
-  submitBenchmarkGuess,
+  submitSoloGuess,
   toggleScratchpadMark,
 } from "./local-data";
 import type { LocalAppData } from "./local-data";
@@ -78,7 +81,7 @@ export class LocalGameStore {
           serialized === null
             ? createInitialAppData()
             : parsePersistedAppData(serialized);
-        if (serialized === null) {
+        if (serialized !== JSON.stringify(data)) {
           await this.persist(data);
         }
         this.setSnapshot({ status: "ready", data, error: null });
@@ -120,8 +123,29 @@ export class LocalGameStore {
     );
   }
 
+  startControlled(rulesId: string, humanSecret: string): Promise<LocalAppData> {
+    return this.update((data) =>
+      startControlledMatch(
+        data,
+        rulesId,
+        this.createMatchId(),
+        humanSecret,
+        this.now(),
+        this.random,
+      ),
+    );
+  }
+
+  generateRandomCode(rulesId: string): string {
+    const level = getLevelDefinition(rulesId);
+    if (!level || level.progression !== "standard") {
+      throw new LocalStoreError("LEVEL_UNAVAILABLE");
+    }
+    return generateCode(level, this.random);
+  }
+
   submitGuess(code: string): Promise<LocalAppData> {
-    return this.update((data) => submitBenchmarkGuess(data, code, this.now()));
+    return this.update((data) => submitSoloGuess(data, code, this.now()));
   }
 
   toggleScratchpad(symbol: string): Promise<LocalAppData> {

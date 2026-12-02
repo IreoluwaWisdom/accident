@@ -43,7 +43,14 @@
 
 ## Subsequent stages
 
-- [ ] Stage 3: implement only certified controlled-deduction levels.
+- [x] Stage 3: certify and enable controlled duels for numeric levels only;
+      preserve the labelled benchmark fallback for unsupported strategies.
+- [x] Test minimax hard paths, bijective mapping for all 36,000 numeric
+      secrets, truthful bot clues, early human win, par draw, bot win and
+      persisted-plan resume.
+- [x] Export the Android bundle after integrating the mobile solver.
+- [ ] Measure plan latency and feedback/render performance on an Android
+      device; complete restart, airplane-mode, navigation and rapid-tap checks.
 - [ ] Stage 4: implement authoritative backend friend rooms.
 - [ ] Stage 5: connect mobile friend rooms and reconnect behavior.
 - [ ] Stage 6: polish P0, then consider optional features.

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 
 import { GameError, LEVELS } from "@accident/game-core";
+import type { GuessRecord } from "@accident/game-core";
 
 import {
   ActionButton,
@@ -25,10 +26,24 @@ export default function PlayScreen() {
   const level = match
     ? LEVELS.find((candidate) => candidate.id === match.rulesId)
     : undefined;
+  const playerGuesses: readonly GuessRecord[] =
+    match?.mode === "controlled"
+      ? match.rounds.map((round) => ({
+          code: round.humanGuess,
+          clue: round.humanClue,
+        }))
+      : (match?.guesses ?? []);
+  const botGuesses: readonly GuessRecord[] =
+    match?.mode === "controlled"
+      ? match.rounds.map((round) => ({
+          code: round.botGuess,
+          clue: round.botClue,
+        }))
+      : [];
 
   useEffect(() => {
     if (match && match.status !== "playing") {
-      router.replace(match.status === "abandoned" ? "/difficulty" : "/results");
+      router.replace("/results");
     } else if (!match) {
       router.replace("/difficulty");
     }
@@ -39,8 +54,12 @@ export default function PlayScreen() {
   }
 
   const activeLevel = level;
-  const alreadyGuessed = match.guesses.some((record) => record.code === guess);
-  const attemptsRemaining = activeLevel.soloPar - match.guesses.length;
+  const activePlayerGuesses = playerGuesses;
+  const activeBotGuesses = botGuesses;
+  const alreadyGuessed = activePlayerGuesses.some(
+    (record) => record.code === guess,
+  );
+  const attemptsRemaining = activeLevel.soloPar - activePlayerGuesses.length;
 
   async function submit(): Promise<void> {
     if (submitting || guess.length !== activeLevel.length || alreadyGuessed) {
@@ -55,7 +74,7 @@ export default function PlayScreen() {
         router.replace("/results");
       }
     } catch (submitError) {
-      console.error("Unable to submit benchmark guess", submitError);
+      console.error("Unable to submit solo guess", submitError);
       setError(
         submitError instanceof GameError &&
           submitError.code === "DUPLICATE_GUESS"
@@ -92,7 +111,7 @@ export default function PlayScreen() {
               .abandonMatch()
               .then(() => router.replace("/results"))
               .catch((quitError: unknown) => {
-                console.error("Unable to abandon benchmark match", quitError);
+                console.error("Unable to abandon solo match", quitError);
                 setError("The match could not be saved as abandoned.");
               })
               .finally(() => setSubmitting(false));
@@ -105,16 +124,26 @@ export default function PlayScreen() {
   return (
     <Page>
       <PageTitle
-        title={`${level.label} · Benchmark`}
-        subtitle={`Solve the fixed code in ${level.soloPar} guesses or fewer. No opponent guesses are shown.`}
+        title={`${activeLevel.label} · ${
+          match.mode === "controlled" ? "Controlled duel" : "Beat the benchmark"
+        }`}
+        subtitle={
+          match.mode === "controlled"
+            ? `Solve the computer's fixed code before the bot reaches your locked secret on round ${activeLevel.soloPar}. Both clues are scored truthfully.`
+            : `Solve the fixed code in ${activeLevel.soloPar} guesses or fewer. No opponent guesses are shown.`
+        }
       />
       <Panel>
         <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-          Attempt {match.guesses.length + 1} of {level.soloPar}
+          {match.mode === "controlled" ? "Round" : "Attempt"}{" "}
+          {activePlayerGuesses.length + 1} of {activeLevel.soloPar}
         </Text>
         <Text>
           {attemptsRemaining} {attemptsRemaining === 1 ? "guess" : "guesses"}{" "}
-          remaining. A correct guess before par is a win; at par it is a draw.
+          remaining.
+          {match.mode === "controlled"
+            ? " The bot's first exact guess is scheduled for the target round."
+            : " A correct guess before par is a win; at par it is a draw."}
         </Text>
       </Panel>
 
@@ -132,13 +161,13 @@ export default function PlayScreen() {
             textAlign: "center",
           }}
         >
-          {guess.padEnd(level.length, "·")}
+          {guess.padEnd(activeLevel.length, "·")}
         </Text>
         <CodeKeypad
-          alphabet={level.alphabet}
+          alphabet={activeLevel.alphabet}
           value={guess}
           onChange={setGuess}
-          disabled={submitting || guess.length >= level.length}
+          disabled={submitting || guess.length >= activeLevel.length}
         />
         <View style={{ flexDirection: "row", gap: 10 }}>
           <Pressable
@@ -171,7 +200,7 @@ export default function PlayScreen() {
           title={submitting ? "Saving guess…" : "Submit guess"}
           onPress={() => void submit()}
           disabled={
-            submitting || guess.length !== level.length || alreadyGuessed
+            submitting || guess.length !== activeLevel.length || alreadyGuessed
           }
         />
       </Panel>
@@ -184,7 +213,7 @@ export default function PlayScreen() {
           Tap a digit to cycle between Neutral, Possible, and Eliminated.
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {[...level.alphabet].map((symbol) => {
+          {[...activeLevel.alphabet].map((symbol) => {
             const mark = match.scratchpad[symbol] ?? "neutral";
             return (
               <Pressable
@@ -224,8 +253,16 @@ export default function PlayScreen() {
         <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
           Guess history
         </Text>
-        <GuessHistory guesses={match.guesses} />
+        <GuessHistory guesses={activePlayerGuesses} />
       </Panel>
+      {match.mode === "controlled" ? (
+        <Panel>
+          <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
+            Bot's guesses
+          </Text>
+          <GuessHistory guesses={activeBotGuesses} />
+        </Panel>
+      ) : null}
       <ActionButton
         title="Quit match"
         onPress={confirmQuit}

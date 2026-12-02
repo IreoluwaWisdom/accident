@@ -15,8 +15,7 @@ import { useLocalStore } from "../features/local/local-store-provider";
 
 export default function ResultsScreen() {
   const router = useRouter();
-  const { snapshot, store } = useLocalStore();
-  const [starting, setStarting] = useState(false);
+  const { snapshot } = useLocalStore();
   const [error, setError] = useState<string | null>(null);
   const match = snapshot.data?.activeMatch;
   const level = match
@@ -35,6 +34,21 @@ export default function ResultsScreen() {
 
   const completedMatch = match;
   const resultLevel = level;
+  const playerGuesses =
+    match.mode === "controlled"
+      ? match.rounds.map((round) => ({
+          code: round.humanGuess,
+          clue: round.humanClue,
+        }))
+      : match.guesses;
+  const botGuesses =
+    match.mode === "controlled"
+      ? match.rounds.map((round) => ({
+          code: round.botGuess,
+          clue: round.botClue,
+        }))
+      : [];
+  const attempts = playerGuesses.length;
   const resultTitle =
     match.status === "won"
       ? "You solved it!"
@@ -45,12 +59,21 @@ export default function ResultsScreen() {
           : "Match abandoned";
   const resultDetail =
     match.status === "won"
-      ? "You solved the fixed code before par."
+      ? match.mode === "controlled"
+        ? "You solved the computer's code before the bot reached your secret."
+        : "You solved the fixed code before par."
       : match.status === "draw"
-        ? "You solved the code on the final guess at par."
+        ? match.mode === "controlled"
+          ? "You and the bot solved each other's secrets on the final round."
+          : "You solved the code on the final guess at par."
         : match.status === "lost"
-          ? "The code was not solved before the guess limit."
-          : "You left before the match was complete. This result is not counted.";
+          ? match.mode === "controlled"
+            ? "The bot reached your secret before you solved the computer's code."
+            : "The code was not solved before the guess limit."
+          : match.mode === "controlled" &&
+              match.abandonReason === "technical-error"
+            ? "The duel was ended because its certified data could not be safely used. This result is not counted."
+            : "You left before the match was complete. This result is not counted.";
   const levelIndex = LEVELS.filter(
     (candidate) => candidate.progression === "standard",
   ).findIndex((candidate) => candidate.id === level.id);
@@ -62,18 +85,8 @@ export default function ResultsScreen() {
     nextLevel &&
     snapshot.data?.unlockedLevelIds.includes(nextLevel.id) === true;
 
-  async function startAgain(rulesId: string): Promise<void> {
-    setStarting(true);
-    setError(null);
-    try {
-      await store.startBenchmark(rulesId);
-      router.replace("/play");
-    } catch (startError) {
-      console.error("Unable to start next benchmark match", startError);
-      setError("A new match could not be started. Please try again.");
-    } finally {
-      setStarting(false);
-    }
+  function startAgain(rulesId: string): void {
+    router.replace({ pathname: "/setup", params: { rulesId } });
   }
 
   async function shareResult(): Promise<void> {
@@ -87,10 +100,14 @@ export default function ResultsScreen() {
             : "left";
     try {
       await Share.share({
-        message: `I ${outcome} Accident's ${resultLevel.label} offline benchmark in ${completedMatch.guesses.length} guesses (par ${resultLevel.soloPar}).`,
+        message: `I ${outcome} Accident's ${resultLevel.label} ${
+          completedMatch.mode === "controlled"
+            ? "controlled duel"
+            : "offline benchmark"
+        } in ${attempts} rounds (bot target ${resultLevel.soloPar}).`,
       });
     } catch (shareError) {
-      console.error("Unable to share benchmark result", shareError);
+      console.error("Unable to share match result", shareError);
       setError("The result could not be shared.");
     }
   }
@@ -100,14 +117,19 @@ export default function ResultsScreen() {
       <PageTitle title={resultTitle} subtitle={resultDetail} />
       <Panel>
         <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-          {level.label} · Benchmark
+          {resultLevel.label} ·{" "}
+          {match.mode === "controlled" ? "Controlled duel" : "Benchmark"}
         </Text>
         <Text>
-          {match.guesses.length}{" "}
-          {match.guesses.length === 1 ? "guess" : "guesses"} used · par{" "}
-          {level.soloPar}
+          {attempts} {attempts === 1 ? "round" : "rounds"} used · bot target{" "}
+          {resultLevel.soloPar}
         </Text>
-        {match.status === "abandoned" ? null : (
+        {match.status === "abandoned" ? null : match.mode === "controlled" ? (
+          <>
+            <Text>Your secret: {match.humanSecret}</Text>
+            <Text>Computer's code: {match.computerSecret}</Text>
+          </>
+        ) : (
           <Text>Benchmark code: {match.secret}</Text>
         )}
         {match.status === "won" || match.status === "draw" ? (
@@ -123,19 +145,25 @@ export default function ResultsScreen() {
         <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
           Your guesses
         </Text>
-        <GuessHistory guesses={match.guesses} />
+        <GuessHistory guesses={playerGuesses} />
       </Panel>
+      {match.mode === "controlled" ? (
+        <Panel>
+          <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
+            Bot's guesses
+          </Text>
+          <GuessHistory guesses={botGuesses} />
+        </Panel>
+      ) : null}
       {nextUnlocked && nextLevel ? (
         <ActionButton
-          title={starting ? "Starting…" : `Continue to ${nextLevel.label}`}
-          onPress={() => void startAgain(nextLevel.id)}
-          disabled={starting}
+          title={`Continue to ${nextLevel.label}`}
+          onPress={() => startAgain(nextLevel.id)}
         />
       ) : null}
       <ActionButton
-        title={starting ? "Starting…" : `Play ${level.label} again`}
-        onPress={() => void startAgain(level.id)}
-        disabled={starting}
+        title={`Play ${resultLevel.label} again`}
+        onPress={() => startAgain(resultLevel.id)}
         secondary={Boolean(nextUnlocked)}
       />
       <ActionButton

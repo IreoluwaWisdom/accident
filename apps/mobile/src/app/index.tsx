@@ -34,10 +34,11 @@ export default function HomeScreen() {
         subtitle="Break the code with careful guesses and truthful clues."
       />
       <Panel>
-        <Text>Offline benchmark mode</Text>
+        <Text>Controlled computer duels</Text>
         <Text>
-          Solve a fixed code in the level’s par. There are no opponent guesses
-          or hidden bot turns.
+          Lock a secret for the bot, then solve a separate computer code. Its
+          guesses follow a certified, fixed path. A clearly labelled benchmark
+          is available if a level has no certified path.
         </Text>
       </Panel>
 
@@ -48,7 +49,9 @@ export default function HomeScreen() {
         />
       ) : activeMatch?.status === "playing" ? (
         <ActionButton
-          title={`Resume ${matchLevel?.label ?? "benchmark"} match`}
+          title={`Resume ${matchLevel?.label ?? "solo"} ${
+            activeMatch.mode === "controlled" ? "duel" : "benchmark"
+          }`}
           onPress={() => router.push("/play")}
         />
       ) : activeMatch && activeMatch.finishedAt !== null ? (
@@ -58,15 +61,16 @@ export default function HomeScreen() {
         />
       ) : (
         <ActionButton
-          title="Choose a benchmark level"
+          title="Choose a level"
           onPress={() => router.push("/difficulty")}
         />
       )}
 
       {data.tutorialCompleted &&
-      (!activeMatch || activeMatch.finishedAt !== null) ? (
+      activeMatch !== null &&
+      activeMatch.status !== "playing" ? (
         <ActionButton
-          title="Choose a benchmark level"
+          title="Choose a level"
           onPress={() => router.push("/difficulty")}
           secondary
         />

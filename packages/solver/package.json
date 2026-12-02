@@ -10,7 +10,11 @@
       "default": "./src/index.ts"
     }
   },
+  "dependencies": {
+    "@accident/game-core": "*"
+  },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
+    "test": "tsx --test tests/solver.test.ts"
   }
 }

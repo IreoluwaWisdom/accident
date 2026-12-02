@@ -8,6 +8,7 @@ import {
   LocalStoreError,
   parsePersistedAppData,
 } from "../src/features/local/local-data";
+import type { ControlledMatch } from "../src/features/local/local-data";
 import type { LocalStorage } from "../src/features/local/local-store";
 import { LocalGameStore } from "../src/features/local/local-store";
 
@@ -52,8 +53,16 @@ async function createReadyStore(
 
 function getActiveMatch(store: LocalGameStore) {
   const match = store.getSnapshot().data?.activeMatch;
-  if (!match) {
-    throw new Error("Expected an active match");
+  if (!match || match.mode !== "benchmark") {
+    throw new Error("Expected an active benchmark match");
+  }
+  return match;
+}
+
+function getControlledMatch(store: LocalGameStore): ControlledMatch {
+  const match = store.getSnapshot().data?.activeMatch;
+  if (!match || match.mode !== "controlled") {
+    throw new Error("Expected an active controlled match");
   }
   return match;
 }
@@ -81,6 +90,37 @@ test("persists and resumes the same benchmark secret and guess history", async (
   assert.deepEqual(resumedData.activeMatch, getActiveMatch(store));
   assert.equal(resumedData.activeMatch?.secret, firstMatch.secret);
   assert.equal(resumedData.activeMatch?.guesses.length, 1);
+});
+
+test("migrates a schema v1 active benchmark without changing its progress", async () => {
+  const { store } = await createReadyStore();
+  await store.startBenchmark("digits-3");
+  const initialMatch = getActiveMatch(store);
+  const firstGuess = enumerateCodes(getDigitsThree()).find(
+    (code) => code !== initialMatch.secret,
+  );
+  assert.ok(firstGuess);
+  await store.submitGuess(firstGuess);
+  const activeMatch = getActiveMatch(store);
+  const data = store.getSnapshot().data;
+  assert.ok(data);
+  const { mode, ...legacyMatch } = activeMatch;
+  assert.equal(mode, "benchmark");
+  const legacySave = JSON.stringify({
+    ...data,
+    schemaVersion: 1,
+    activeMatch: legacyMatch,
+  });
+  const storage = new MemoryStorage();
+  storage.seed(LOCAL_DATA_KEY, legacySave);
+
+  const migratedStore = createStore(storage);
+  const migrated = await migratedStore.load();
+  assert.equal(migrated.schemaVersion, 2);
+  assert.deepEqual(migrated.activeMatch, activeMatch);
+  const savedValue = storage.value(LOCAL_DATA_KEY);
+  assert.ok(savedValue);
+  assert.equal(savedValue.includes('"schemaVersion":2'), true);
 });
 
 test("requires tutorial completion and progression unlocks before starting", async () => {
@@ -211,6 +251,89 @@ test("marks a quit match abandoned without recording a competitive result", asyn
   assert.deepEqual(resumed.stats.byLevel, {});
 });
 
+test("plays controlled wins, draws, and losses with truthful bot rounds", async () => {
+  const level = getDigitsThree();
+  const candidates = enumerateCodes(level);
+
+  const winSetup = await createReadyStore();
+  await winSetup.store.startControlled(level.id, "012");
+  const winningMatch = getControlledMatch(winSetup.store);
+  assert.equal(winningMatch.plan.finishRound, level.soloPar);
+  assert.equal(winningMatch.plan.probes.at(-1), winningMatch.humanSecret);
+  assert.notEqual(winningMatch.plan.probes[0], winningMatch.humanSecret);
+  assert.ok(
+    winningMatch.plan.probes
+      .slice(0, -1)
+      .every((probe) => probe !== winningMatch.humanSecret),
+  );
+  await winSetup.store.submitGuess(winningMatch.computerSecret);
+  assert.equal(getControlledMatch(winSetup.store).status, "won");
+  assert.equal(
+    winSetup.store.getSnapshot().data?.stats.byLevel[level.id]?.wins,
+    1,
+  );
+
+  const drawSetup = await createReadyStore();
+  await drawSetup.store.startControlled(level.id, "012");
+  const drawMatch = getControlledMatch(drawSetup.store);
+  const drawGuesses = candidates
+    .filter((code) => code !== drawMatch.computerSecret)
+    .slice(0, level.soloPar - 1);
+  for (const code of drawGuesses) {
+    await drawSetup.store.submitGuess(code);
+  }
+  await drawSetup.store.submitGuess(drawMatch.computerSecret);
+  const drawnMatch = getControlledMatch(drawSetup.store);
+  assert.equal(drawnMatch.status, "draw");
+  assert.equal(drawnMatch.rounds.at(-1)?.botGuess, drawMatch.humanSecret);
+  assert.deepEqual(
+    drawnMatch.rounds.map((round) => round.botGuess),
+    drawMatch.plan.probes,
+  );
+  assert.equal(
+    drawSetup.store.getSnapshot().data?.stats.byLevel[level.id]?.draws,
+    1,
+  );
+
+  const lossSetup = await createReadyStore();
+  await lossSetup.store.startControlled(level.id, "012");
+  const lossMatch = getControlledMatch(lossSetup.store);
+  const losingGuesses = candidates
+    .filter((code) => code !== lossMatch.computerSecret)
+    .slice(0, level.soloPar);
+  for (const code of losingGuesses) {
+    await lossSetup.store.submitGuess(code);
+  }
+  const lostMatch = getControlledMatch(lossSetup.store);
+  assert.equal(lostMatch.status, "lost");
+  assert.equal(lostMatch.rounds.at(-1)?.botGuess, lossMatch.humanSecret);
+  assert.deepEqual(
+    lostMatch.rounds.map((round) => round.botGuess),
+    lostMatch.plan.probes,
+  );
+  assert.equal(
+    lossSetup.store.getSnapshot().data?.stats.byLevel[level.id]?.losses,
+    1,
+  );
+});
+
+test("persists and resumes a controlled plan and its partial round history", async () => {
+  const { storage, store } = await createReadyStore();
+  await store.startControlled("digits-3", "012");
+  const match = getControlledMatch(store);
+  const wrongGuess = enumerateCodes(getDigitsThree()).find(
+    (code) => code !== match.computerSecret,
+  );
+  assert.ok(wrongGuess);
+  await store.submitGuess(wrongGuess);
+
+  const resumedStore = createStore(storage);
+  const resumed = await resumedStore.load();
+  assert.deepEqual(resumed.activeMatch, getControlledMatch(store));
+  assert.equal(getControlledMatch(resumedStore).rounds.length, 1);
+  assert.deepEqual(getControlledMatch(resumedStore).plan, match.plan);
+});
+
 test("surfaces corrupted and unsupported saves until explicit recovery", async () => {
   const invalidStorage = new MemoryStorage();
   invalidStorage.seed(LOCAL_DATA_KEY, "{not-json");
@@ -226,7 +349,7 @@ test("surfaces corrupted and unsupported saves until explicit recovery", async (
   assert.equal(invalidStore.getSnapshot().status, "ready");
 
   assert.throws(
-    () => parsePersistedAppData(JSON.stringify({ schemaVersion: 2 })),
+    () => parsePersistedAppData(JSON.stringify({ schemaVersion: 3 })),
     (error: unknown) =>
       error instanceof LocalStoreError && error.code === "UNSUPPORTED_VERSION",
   );
@@ -257,7 +380,7 @@ test("surfaces corrupted and unsupported saves until explicit recovery", async (
   );
 
   const unsupportedStorage = new MemoryStorage();
-  const unsupportedSave = JSON.stringify({ schemaVersion: 2 });
+  const unsupportedSave = JSON.stringify({ schemaVersion: 3 });
   unsupportedStorage.seed(LOCAL_DATA_KEY, unsupportedSave);
   const unsupportedStore = createStore(unsupportedStorage);
   await assert.rejects(
@@ -266,4 +389,22 @@ test("surfaces corrupted and unsupported saves until explicit recovery", async (
       error instanceof LocalStoreError && error.code === "UNSUPPORTED_VERSION",
   );
   assert.equal(unsupportedStorage.value(LOCAL_DATA_KEY), unsupportedSave);
+
+  const controlledSetup = await createReadyStore();
+  await controlledSetup.store.startControlled("digits-3", "012");
+  const controlled = getControlledMatch(controlledSetup.store);
+  const controlledData = controlledSetup.store.getSnapshot().data;
+  assert.ok(controlledData);
+  const unsupportedStrategy = JSON.stringify({
+    ...controlledData,
+    activeMatch: {
+      ...controlled,
+      plan: { ...controlled.plan, strategyVersion: "future-strategy" },
+    },
+  });
+  assert.throws(
+    () => parsePersistedAppData(unsupportedStrategy),
+    (error: unknown) =>
+      error instanceof LocalStoreError && error.code === "UNSUPPORTED_STRATEGY",
+  );
 });

@@ -26,10 +26,12 @@ function AppRoutes() {
       snapshot.error instanceof LocalStoreError &&
       (snapshot.error.code === "CORRUPT_DATA" ||
         snapshot.error.code === "UNSUPPORTED_VERSION" ||
-        snapshot.error.code === "UNSUPPORTED_RULES");
+        snapshot.error.code === "UNSUPPORTED_RULES" ||
+        snapshot.error.code === "UNSUPPORTED_STRATEGY");
     const detail =
       snapshot.error instanceof LocalStoreError &&
-      snapshot.error.code === "UNSUPPORTED_VERSION"
+      (snapshot.error.code === "UNSUPPORTED_VERSION" ||
+        snapshot.error.code === "UNSUPPORTED_STRATEGY")
         ? "This saved game was created by a newer version of Accident."
         : "Your saved game could not be read. It has not been overwritten.";
 
@@ -99,7 +101,8 @@ function AppRoutes() {
       <Stack.Screen name="index" options={{ title: "Accident" }} />
       <Stack.Screen name="tutorial" options={{ title: "How to play" }} />
       <Stack.Screen name="difficulty" options={{ title: "Choose a level" }} />
-      <Stack.Screen name="play" options={{ title: "Benchmark match" }} />
+      <Stack.Screen name="setup" options={{ title: "Lock your secret" }} />
+      <Stack.Screen name="play" options={{ title: "Solo match" }} />
       <Stack.Screen name="results" options={{ title: "Match result" }} />
       <Stack.Screen name="stats" options={{ title: "Statistics" }} />
     </Stack>

@@ -29,12 +29,16 @@ secrets, turn resolution and expiry are authoritative on the backend. The mobile
 client must never access private database tables directly or determine online
 clues/outcomes.
 
-The mobile app currently ships only the explicitly labelled offline benchmark
-fallback for numeric levels. Its AsyncStorage adapter validates a versioned
-profile, persists the fixed secret and guess history for resume, and records
-terminal stats in the same saved state using match IDs for idempotency. Corrupt
-or unsupported saves are not silently replaced; recovery requires an explicit
-user action. The benchmark screen does not display opponent guesses.
+The mobile app ships offline controlled computer duels for the certified
+numeric levels, with an explicitly labelled fixed-code benchmark fallback.
+The solver creates a versioned minimax hard-path template and maps it to the
+human's locked secret using a complete alphabet bijection. Runtime clues are
+calculated by `game-core`; the bot follows the saved plan and does not adapt to
+the human's guesses. Future bot probes are not displayed during play. The
+AsyncStorage adapter validates schema-versioned match data, preserves active
+benchmark saves during migration, and records competitive results idempotently
+by match ID. Corrupt or unsupported saves are not silently replaced; recovery
+requires explicit user action.
 
 ## Environment and deployment
 
@@ -53,7 +57,9 @@ reimplementing scoring.
 
 ## Remaining implementation
 
-The controlled-deduction solver, authentication, database schema, authoritative
-friend-room endpoints and online mobile flows remain future stages from the
-product specification. The offline benchmark UI has not yet been exercised on an
-Android emulator or device.
+The solver certification and its scope are recorded in
+`docs/SOLVER_REPORT.md`; it certifies the mapped controlled paths, not optimal
+worst-case blind-solver performance. Authentication, database schema,
+authoritative friend-room endpoints and online mobile flows remain future
+stages from the product specification. The controlled-duel UI has not yet been
+exercised on an Android emulator or device.

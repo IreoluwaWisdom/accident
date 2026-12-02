@@ -1,6 +1,6 @@
 # Implementation progress
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## Stage 0 — Foundation
 
@@ -27,6 +27,9 @@ Last updated: 2026-12-02
 - [x] Test level permutation counts and known numeric/mixed scoring fixtures
 - [x] Exhaustively verify scoring symmetry, clue bounds and solved-state
       detection across all 720 × 720 three-digit secret/guess pairs
+
+## Stage 2 — Offline benchmark vertical slice
+
 - [x] Keep game-core platform-neutral; no presentation or secret-serialization
       functions have been added
 - [x] Implement the offline numeric benchmark loop for Rookie, Challenger and
@@ -43,16 +46,34 @@ Last updated: 2026-12-02
 - [ ] Run airplane-mode, restart, back-navigation and rapid-tap checks on an
       Android emulator or device
 
+## Stage 3 — Controlled computer duel and solver
+
+- [x] Add deterministic minimax probe selection and bounded strategy-tree
+      generation in the platform-neutral solver package
+- [x] Certify versioned 3-, 4- and 5-digit hard-path templates, including the
+      PRD's four-digit trace and candidate-count sequences
+- [x] Map each canonical trace to every numeric secret with a complete
+      alphabet bijection; verify truthful clue equality, distinct probes and
+      an exact bot solve at par
+- [x] Add controlled setup, hidden secret entry, human and bot guess histories,
+      actual round outcomes, persistence/resume and explicit benchmark fallback
+- [x] Preserve schema-v1 active benchmarks during migration to schema v2
+- [x] Test controlled win, par draw, bot win, plan resume and every numeric
+      secret (36,000 total); report certification in `docs/SOLVER_REPORT.md`
+- [x] Verify the Android bundle export after integrating the solver package
+- [ ] Measure plan latency and run feedback/render checks on an Android device
+- [ ] Run restart, back-navigation, airplane-mode and rapid-tap checks on an
+      Android emulator or device
+
 ## Known limitations
 
-The controlled solver, authentication, database schema, multiplayer and
-production deployment are not implemented yet. Numeric solo is explicitly
-labelled as the offline benchmark fallback; no controlled paths are certified.
-Cipher rules remain in the core for validation/testing but are not enabled in
-the app. Android bundle export succeeded, but no emulator or device is available
-for UI/airplane-mode testing. The Android application ID is a development
-placeholder. EAS account/project setup and staging service configuration require
-the project owner's environment.
+The controlled strategy certifies the mapped hard path, not an optimal
+worst-case blind solver. Authentication, database schema, authoritative
+multiplayer and production deployment are not implemented yet. Cipher rules
+remain in the core for validation/testing but are not enabled in the app.
+Device UI/airplane-mode testing remains pending. The Android application ID is
+a development placeholder. EAS account/project setup and staging service
+configuration require the project owner's environment.
 
 `npm audit` reports three moderate advisories through
 `expo -> @expo/fingerprint -> minimatch@10.2.6`. The suggested forced audit fix
