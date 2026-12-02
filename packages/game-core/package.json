@@ -11,6 +11,7 @@
     }
   },
   "scripts": {
+    "test": "tsx --test tests/game-core.test.ts",
     "typecheck": "tsc --noEmit"
   }
 }

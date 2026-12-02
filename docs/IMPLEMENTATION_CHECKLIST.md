@@ -15,9 +15,18 @@
 - [ ] Replace the provisional Android application ID after ownership review.
 - [ ] Re-evaluate the documented moderate Expo fingerprint dependency advisory.
 
+## Stage 1 — pure game engine
+
+- [x] Add versioned numeric and mixed-symbol level rules.
+- [x] Implement code validation, generation, feedback and candidate enumeration.
+- [x] Implement clue filtering, repeat-guess rejection and typed domain errors.
+- [x] Implement solo/friend round outcomes and legal state transitions.
+- [x] Cover known fixtures, invalid/impossible inputs and mixed-symbol clues.
+- [x] Exhaustively verify all 720 × 720 three-digit secret/guess pairs.
+- [x] Keep the core platform-neutral and free of presentation/serialization APIs.
+
 ## Subsequent stages
 
-- [ ] Stage 1: implement and test the pure game engine.
 - [ ] Stage 2: complete the offline benchmark vertical slice.
 - [ ] Stage 3: implement only certified controlled-deduction levels.
 - [ ] Stage 4: implement authoritative backend friend rooms.

@@ -49,11 +49,12 @@ ID is a development placeholder and must be checked/replaced before release.
 
 - `apps/mobile`: Expo Router / React Native application
 - `apps/api`: Express API shell
-- `packages/game-core`: platform-neutral game domain boundary
+- `packages/game-core`: platform-neutral, tested rules engine
 - `packages/solver`: solver boundary for offline strategy generation
 - `packages/contracts`: shared API contracts
 - `supabase/migrations`: database migrations (planned for the multiplayer stage)
 - `docs`: product specification, rules, architecture and implementation status
 
-Online friend play, game rules, solver behaviour and production infrastructure
-are not implemented by this foundation scaffold.
+The pure rules engine is implemented, but game screens, persistence, the
+controlled-deduction solver, online friend play and production infrastructure
+are not implemented yet.

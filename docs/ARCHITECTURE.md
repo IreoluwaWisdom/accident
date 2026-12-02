@@ -36,8 +36,16 @@ only. Supabase service credentials and database connections belong on the
 backend, never in the mobile bundle. The EAS preview profile targets an internal
 APK. No EAS project or staging service is initialized by this scaffold.
 
-## Stage 0 baseline
+## Game core
 
-The Stage 0 foundation is intentionally small. Game rules, UI flows, persistence,
-authentication, database migrations and room endpoints are implemented in later
-stages from the product specification.
+`packages/game-core` owns versioned level rules, validation, Dead/Injured
+scoring, injected-random code generation, candidate enumeration/filtering,
+round outcomes and legal state transitions. It is platform-neutral and has no
+storage, network or UI side effects. The solver uses these rules rather than
+reimplementing scoring.
+
+## Remaining implementation
+
+The mobile screens, local persistence, controlled-deduction solver,
+authentication, database schema and friend-room endpoints remain future stages
+from the product specification.

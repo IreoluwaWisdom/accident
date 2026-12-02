@@ -16,13 +16,30 @@ Last updated: 2026-12-02
 - [ ] Initialize EAS project and configure a staging API
 - [ ] Confirm Android application ID before distributing a build
 
+## Stage 1 — Pure game engine
+
+- [x] Add immutable, versioned numeric and mixed-symbol level rules
+- [x] Implement validation, Dead/Injured scoring, Fisher-Yates generation and
+      exhaustive code enumeration
+- [x] Add clue-based candidate filtering, duplicate-guess rejection, round
+      outcomes and legal solo/friend state transitions
+- [x] Test level permutation counts and known numeric/mixed scoring fixtures
+- [x] Exhaustively verify scoring symmetry, clue bounds and solved-state
+      detection across all 720 × 720 three-digit secret/guess pairs
+- [x] Keep game-core platform-neutral; no presentation or secret-serialization
+      functions have been added
+- [ ] Begin Stage 2 offline benchmark vertical slice
+
 ## Known limitations
 
-No gameplay, solver, persistence, authentication, database schema, multiplayer
-or production deployment is implemented yet. The Android application ID is a
-development placeholder. Android bundle export succeeded, but no emulator or
-device is available to run the screen. EAS account/project setup and staging
-service configuration require the project owner's environment.
+The controlled solver, persistence, game screens, authentication, database
+schema, multiplayer and production deployment are not implemented yet. The
+optional Cipher rules are available in the core for validation/testing but are
+not enabled in the app; no controlled paths are certified yet. The
+Android application ID is a development placeholder. Android bundle export
+succeeded, but no emulator or device is available to run the screen. EAS
+account/project setup and staging service configuration require the project
+owner's environment.
 
 `npm audit` reports three moderate advisories through
 `expo -> @expo/fingerprint -> minimatch@10.2.6`. The suggested forced audit fix
