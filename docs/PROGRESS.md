@@ -1,6 +1,6 @@
 # Implementation progress
 
-Last updated: 2026-12-03
+Last updated: 2026-12-02
 
 ## Stage 0 — Foundation
 
@@ -65,15 +65,39 @@ Last updated: 2026-12-03
 - [ ] Run restart, back-navigation, airplane-mode and rapid-tap checks on an
       Android emulator or device
 
+## Stage 4 — Authoritative friend-room API
+
+- [x] Add shared room request/response contracts and environment validation
+- [x] Add Supabase bearer-token verification, request IDs, standard API errors
+      and per-route rate limits; health remains available without credentials
+- [x] Add private PostgreSQL room tables, constraints, restricted API role and
+      seven-day retention/expiry cleanup
+- [x] Implement transactional create/join, secret locking, room fetch,
+      simultaneous guess resolution, leave/resign and rematch
+- [x] Keep opponent secrets and unresolved guesses private; clear secrets on
+      cancellation, resignation and expiry
+- [x] Add mocked Auth tests and PostgreSQL integration coverage for concurrent
+      joins/secret locks/guesses, idempotency, privacy, wins, both draw paths,
+      expiry and resignation
+- [x] Verify API tests (4 passed; PostgreSQL integration test skipped because
+      `TEST_DATABASE_URL` is not configured)
+- [ ] Apply migration and run integration tests against a separate disposable
+      PostgreSQL database
+- [ ] Configure the Supabase staging project, restricted database login,
+      private-schema exposure and scheduled cleanup
+- [ ] Verify private-table denial through Supabase public credentials and
+      complete a staging smoke test
+
 ## Known limitations
 
 The controlled strategy certifies the mapped hard path, not an optimal
-worst-case blind solver. Authentication, database schema, authoritative
-multiplayer and production deployment are not implemented yet. Cipher rules
-remain in the core for validation/testing but are not enabled in the app.
-Device UI/airplane-mode testing remains pending. The Android application ID is
-a development placeholder. EAS account/project setup and staging service
-configuration require the project owner's environment.
+worst-case blind solver. Stage 4 backend code and the migration are implemented,
+but the migration, PostgreSQL integration suite and Supabase staging
+configuration have not been verified. Friend rooms are not yet connected to the
+mobile app. Cipher rules remain in the core for validation/testing but are not
+enabled in the app. Device UI/airplane-mode testing remains pending. The Android
+application ID is a development placeholder. EAS account/project setup and
+staging service configuration require the project owner's environment.
 
 `npm audit` reports three moderate advisories through
 `expo -> @expo/fingerprint -> minimatch@10.2.6`. The suggested forced audit fix

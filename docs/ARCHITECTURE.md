@@ -9,7 +9,7 @@ This repository is an npm-workspace monorepo:
 - `packages/game-core`: platform-neutral rules and game state
 - `packages/solver`: offline strategy generation and controlled-path planning
 - `packages/contracts`: API schemas, DTOs and shared error codes
-- `supabase/migrations`: planned database migrations
+- `supabase/migrations`: private friend-room schema and retention migrations
 
 Shared packages are imported through workspace package exports. `game-core`
 must remain independent of React Native, DOM, Node-only APIs and networking.
@@ -18,16 +18,26 @@ adapters belong in the mobile app.
 
 ## Runtime boundaries
 
-The current API shell constructs an import-safe Express app in
-`apps/api/src/app.ts`; only `server.ts` opens a listening socket. `/health` is
-the initial deployment smoke endpoint. API inputs will be validated at the
-route boundary, domain invariants enforced in services, SQL isolated in
-parameterized repositories, and public responses built by allowlist presenters.
+The API constructs an import-safe Express app in `apps/api/src/app.ts`; only
+`server.ts` opens a listening socket. `/health` remains available without
+credentials. Friend-room inputs are validated at the route boundary, lifecycle
+invariants are enforced in the service, SQL is isolated in parameterized
+transactions, and public responses use allowlist presenters.
 
 Solo state and non-sensitive progression are local. Online friend-match state,
 secrets, turn resolution and expiry are authoritative on the backend. The mobile
 client must never access private database tables directly or determine online
 clues/outcomes.
+
+The Stage 4 API verifies Supabase access tokens with the project's
+`SUPABASE_PUBLISHABLE_KEY`, then connects to PostgreSQL using the restricted
+`accident_api_login` role. The `game_private` schema must not be exposed through
+the Supabase Data API or Realtime. Room row locks serialize joins, secret locks
+and guesses; idempotency fingerprints use a server-only HMAC key. The API hides
+opponent secrets and unresolved guesses, clears secrets on terminal
+cancellation/resignation/expiry, and retains terminal records for seven days.
+The migration and PostgreSQL integration suite still require validation in a
+disposable database and the owner's staging project.
 
 The mobile app ships offline controlled computer duels for the certified
 numeric levels, with an explicitly labelled fixed-code benchmark fallback.
@@ -42,10 +52,14 @@ requires explicit user action.
 
 ## Environment and deployment
 
-Local configuration is documented in `.env.example`; it contains placeholders
-only. Supabase service credentials and database connections belong on the
-backend, never in the mobile bundle. The EAS preview profile targets an internal
-APK. No EAS project or staging service is initialized by this scaffold.
+Local configuration is documented in `.env.example`. The backend needs
+`SUPABASE_URL`, the new `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`),
+`DATABASE_URL` for the restricted database login, and a stable
+`IDEMPOTENCY_HMAC_SECRET` of at least 32 characters. It does not need a Supabase
+secret/service-role API key. Keep all four values server-side and out of mobile
+configuration. Use a separate disposable `TEST_DATABASE_URL` for integration
+tests. The EAS preview profile targets an internal APK; staging is not yet
+initialized.
 
 ## Game core
 
@@ -59,7 +73,7 @@ reimplementing scoring.
 
 The solver certification and its scope are recorded in
 `docs/SOLVER_REPORT.md`; it certifies the mapped controlled paths, not optimal
-worst-case blind-solver performance. Authentication, database schema,
-authoritative friend-room endpoints and online mobile flows remain future
-stages from the product specification. The controlled-duel UI has not yet been
-exercised on an Android emulator or device.
+worst-case blind-solver performance. The Stage 4 API and migration are implemented, but database-backed integration
+tests, staging setup, and public-credential private-table denial checks remain
+unverified. Online mobile flows remain a future stage. The controlled-duel UI
+has not yet been exercised on an Android emulator or device.

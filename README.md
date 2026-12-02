@@ -17,7 +17,10 @@ npm ci
 ```
 
 Copy `.env.example` to `.env` only when local environment values are needed.
-The API health endpoint runs without Supabase or database credentials.
+The API health endpoint runs without Supabase or database credentials. Friend
+rooms require the Supabase staging project, the restricted database login and
+the server-only variables documented in
+[`supabase/migrations/README.md`](supabase/migrations/README.md).
 
 ## Development
 
@@ -52,7 +55,7 @@ ID is a development placeholder and must be checked/replaced before release.
 - `packages/game-core`: platform-neutral, tested rules engine
 - `packages/solver`: solver boundary for offline strategy generation
 - `packages/contracts`: shared API contracts
-- `supabase/migrations`: database migrations (planned for the multiplayer stage)
+- `supabase/migrations`: private friend-room database migration and setup guide
 - `docs`: product specification, rules, architecture and implementation status
 
 ## Current gameplay
@@ -63,7 +66,8 @@ uses a certified minimax hard path mapped bijectively to the human's locked
 secret; both sides receive clues scored by the shared game core. If a level has
 no supported certified path, setup offers the clearly labelled fixed-code
 benchmark fallback. Plans and progress are stored on-device. Cipher and online
-friend rooms are not enabled.
+friend-room mobile flows are not enabled yet; the authoritative API is Stage 4
+and is pending staging/database validation.
 
 Run `npm test` for the game-core, solver certification, API and local
 persistence suites. The solver's certification scope and measurements are

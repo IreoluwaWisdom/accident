@@ -51,7 +51,15 @@
 - [x] Export the Android bundle after integrating the mobile solver.
 - [ ] Measure plan latency and feedback/render performance on an Android
       device; complete restart, airplane-mode, navigation and rapid-tap checks.
-- [ ] Stage 4: implement authoritative backend friend rooms.
+- [x] Stage 4: implement authoritative backend friend rooms, authentication,
+      transactional lifecycle endpoints, privacy-safe snapshots and retention.
+- [x] Add PostgreSQL integration coverage for lifecycle, idempotency, privacy,
+      concurrent join/secret/guess submissions, win, same-round and cap draws,
+      expiry and resignation.
+- [ ] Apply the migration and run the integration suite against a separate
+      disposable PostgreSQL database.
+- [ ] Configure Supabase staging, verify private-schema exposure and public-key
+      access denial, and run a staging smoke test.
 - [ ] Stage 5: connect mobile friend rooms and reconnect behavior.
 - [ ] Stage 6: polish P0, then consider optional features.
 - [ ] Stage 7: release-candidate QA and submission package.
