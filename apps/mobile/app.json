@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Accident",
+    "slug": "accident",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "accident",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.example.accident"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
