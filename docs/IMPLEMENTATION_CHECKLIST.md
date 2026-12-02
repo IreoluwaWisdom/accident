@@ -60,6 +60,11 @@
       disposable PostgreSQL database.
 - [ ] Configure Supabase staging, verify private-schema exposure and public-key
       access denial, and run a staging smoke test.
-- [ ] Stage 5: connect mobile friend rooms and reconnect behavior.
+- [x] Stage 5: connect the mobile client with lazy anonymous auth, SecureStore
+      sessions, lobby/game/results screens, request retry and reconnect polling.
+- [x] Test same-request retries, token refresh, stale snapshot rejection and
+      active-room persistence validation.
+- [ ] Configure the public mobile environment and enable anonymous auth; run
+      two-device, restart, network-loss and privacy acceptance checks.
 - [ ] Stage 6: polish P0, then consider optional features.
 - [ ] Stage 7: release-candidate QA and submission package.

@@ -21,6 +21,9 @@ The API health endpoint runs without Supabase or database credentials. Friend
 rooms require the Supabase staging project, the restricted database login and
 the server-only variables documented in
 [`supabase/migrations/README.md`](supabase/migrations/README.md).
+The mobile friend flow additionally needs the `EXPO_PUBLIC_API_URL`,
+`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` values
+shown in `.env.example`, plus anonymous sign-in enabled in Supabase Auth.
 
 ## Development
 
@@ -65,9 +68,10 @@ duels for the Rookie, Challenger and Expert numeric levels. Each enabled level
 uses a certified minimax hard path mapped bijectively to the human's locked
 secret; both sides receive clues scored by the shared game core. If a level has
 no supported certified path, setup offers the clearly labelled fixed-code
-benchmark fallback. Plans and progress are stored on-device. Cipher and online
-friend-room mobile flows are not enabled yet; the authoritative API is Stage 4
-and is pending staging/database validation.
+benchmark fallback. Plans and progress are stored on-device. The friend-room
+client now includes anonymous sign-in, create/join, reconnect and server-driven
+match screens. It requires staging configuration and has not yet passed
+two-device physical testing; Cipher remains unavailable in the app.
 
 Run `npm test` for the game-core, solver certification, API and local
 persistence suites. The solver's certification scope and measurements are

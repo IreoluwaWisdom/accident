@@ -8,6 +8,8 @@
   "include": [
     "src/features/local/local-data.ts",
     "src/features/local/local-store.ts",
+    "src/features/friends/active-room-store.ts",
+    "src/features/friends/room-api-client.ts",
     "tests/**/*.ts"
   ],
   "exclude": ["node_modules"]

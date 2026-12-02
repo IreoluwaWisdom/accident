@@ -105,6 +105,11 @@ function AppRoutes() {
       <Stack.Screen name="play" options={{ title: "Solo match" }} />
       <Stack.Screen name="results" options={{ title: "Match result" }} />
       <Stack.Screen name="stats" options={{ title: "Statistics" }} />
+      <Stack.Screen name="friends" options={{ title: "Friend match" }} />
+      <Stack.Screen
+        name="friend-room/[roomId]"
+        options={{ title: "Friend room" }}
+      />
     </Stack>
   );
 }

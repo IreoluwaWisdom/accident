@@ -42,6 +42,20 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
 The API does not require `SUPABASE_SECRET_KEY` or a legacy service-role key.
 Never put these server values in the mobile app or send them in chat.
 
+Enable anonymous sign-ins in the Supabase Auth provider settings. Add the
+following public values to the root `.env` for local Expo development:
+
+- `EXPO_PUBLIC_API_URL`: a network-reachable API base URL (use HTTPS for
+  staging; `localhost` on a physical phone refers to the phone itself).
+- `EXPO_PUBLIC_SUPABASE_URL`: the same staging project's URL.
+- `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: its `sb_publishable_...` key.
+
+These `EXPO_PUBLIC_` values are intentionally embedded in the mobile bundle;
+they are not secrets. Never use a Supabase secret/service-role key here. The
+mobile app stores anonymous auth sessions and uncertain room actions using
+Expo SecureStore. EAS builds need the same public values configured in the
+build environment.
+
 Room secrets are deleted immediately on cancellation, resignation and expiry.
 Completed and terminal room records are retained for seven days. The API
 expires rooms lazily on access; schedule the migration's

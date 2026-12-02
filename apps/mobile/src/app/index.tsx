@@ -80,6 +80,10 @@ export default function HomeScreen() {
         onPress={() => router.push("/tutorial")}
         secondary
       />
+      <ActionButton
+        title="Play with a friend"
+        onPress={() => router.push("/friends")}
+      />
       <Panel>
         <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
           Your progress

@@ -39,6 +39,14 @@ cancellation/resignation/expiry, and retains terminal records for seven days.
 The migration and PostgreSQL integration suite still require validation in a
 disposable database and the owner's staging project.
 
+The Stage 5 mobile client signs in anonymously only when the friend flow is
+used and persists Supabase sessions and uncertain room mutations with Expo
+SecureStore. API snapshots are runtime-validated; only resolved guesses are
+rendered. A room pointer is stored locally for resume, but the client always
+fetches current server state before enabling actions. Polling is limited to the
+focused, foreground room screen, backs off after failures, aborts on navigation
+or backgrounding, and ignores older snapshot versions.
+
 The mobile app ships offline controlled computer duels for the certified
 numeric levels, with an explicitly labelled fixed-code benchmark fallback.
 The solver creates a versioned minimax hard-path template and maps it to the
@@ -57,7 +65,10 @@ Local configuration is documented in `.env.example`. The backend needs
 `DATABASE_URL` for the restricted database login, and a stable
 `IDEMPOTENCY_HMAC_SECRET` of at least 32 characters. It does not need a Supabase
 secret/service-role API key. Keep all four values server-side and out of mobile
-configuration. Use a separate disposable `TEST_DATABASE_URL` for integration
+configuration. The mobile app uses `EXPO_PUBLIC_API_URL`,
+`EXPO_PUBLIC_SUPABASE_URL`, and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; these
+are public bundle values and contain no secret key. Enable anonymous sign-in in
+Supabase Auth. Use a separate disposable `TEST_DATABASE_URL` for integration
 tests. The EAS preview profile targets an internal APK; staging is not yet
 initialized.
 
@@ -75,5 +86,6 @@ The solver certification and its scope are recorded in
 `docs/SOLVER_REPORT.md`; it certifies the mapped controlled paths, not optimal
 worst-case blind-solver performance. The Stage 4 API and migration are implemented, but database-backed integration
 tests, staging setup, and public-credential private-table denial checks remain
-unverified. Online mobile flows remain a future stage. The controlled-duel UI
-has not yet been exercised on an Android emulator or device.
+unverified. The friend client also still needs staging and two-device
+acceptance testing. The controlled-duel UI has not yet been exercised on an
+Android emulator or device.

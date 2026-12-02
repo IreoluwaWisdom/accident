@@ -88,16 +88,41 @@ Last updated: 2026-12-02
 - [ ] Verify private-table denial through Supabase public credentials and
       complete a staging smoke test
 
+## Stage 5 — Friend-match mobile client
+
+- [x] Add Supabase anonymous sign-in on friend-mode actions only; persist auth
+      sessions through Expo SecureStore
+- [x] Add create/join lobby, room-code copy/share, secret locking, live match,
+      resolved-round history, terminal results and rematch UI
+- [x] Persist a resumable room reference and fetch the authoritative snapshot
+      before enabling actions after navigation or restart
+- [x] Persist uncertain mutations securely and retry with the same request ID;
+      refresh expired access tokens without changing the request ID
+- [x] Poll only while the room screen is focused and the app is foregrounded;
+      use exponential backoff, abort on blur/background, and reject older
+      snapshot versions
+- [x] Test retry/idempotency behavior, token refresh, stale snapshots and room
+      reference validation
+- [x] Verify lint, formatting, TypeScript and workspace tests
+- [ ] Configure mobile public environment values and enable Supabase anonymous
+      sign-in in staging
+- [ ] Validate the Stage 4 migration/API with a disposable PostgreSQL database
+      and staging project
+- [ ] Complete two-device, different-network match, simultaneous submission,
+      reconnect, restart and response-privacy checks on physical Android
+      devices
+
 ## Known limitations
 
 The controlled strategy certifies the mapped hard path, not an optimal
 worst-case blind solver. Stage 4 backend code and the migration are implemented,
 but the migration, PostgreSQL integration suite and Supabase staging
-configuration have not been verified. Friend rooms are not yet connected to the
-mobile app. Cipher rules remain in the core for validation/testing but are not
-enabled in the app. Device UI/airplane-mode testing remains pending. The Android
-application ID is a development placeholder. EAS account/project setup and
-staging service configuration require the project owner's environment.
+configuration have not been verified. The Stage 5 client is implemented but
+requires staging credentials and physical-device acceptance testing. Cipher
+rules remain in the core for validation/testing but are not enabled in the app.
+Device UI/airplane-mode testing remains pending. The Android application ID is
+a development placeholder. EAS account/project setup and staging service
+configuration require the project owner's environment.
 
 `npm audit` reports three moderate advisories through
 `expo -> @expo/fingerprint -> minimatch@10.2.6`. The suggested forced audit fix

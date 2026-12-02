@@ -14,7 +14,7 @@ export {
   lockSecretRequestSchema,
   roomSnapshotSchema,
   submitGuessRequestSchema,
-} from "./rooms.js";
+} from "./rooms.ts";
 export type {
   ApiErrorCode,
   CreateRoomRequest,
@@ -22,4 +22,4 @@ export type {
   LockSecretRequest,
   RoomSnapshot,
   SubmitGuessRequest,
-} from "./rooms.js";
+} from "./rooms.ts";
