@@ -2,6 +2,8 @@ import { z } from "zod";
 
 const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  /** Reverse-proxy hops to trust for client IPs (rate limiting). 1 on Render. */
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   SUPABASE_URL: optionalEnvironmentValue(z.string().url()),
   SUPABASE_PUBLISHABLE_KEY: optionalEnvironmentValue(
     z.string().startsWith("sb_publishable_"),

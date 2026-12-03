@@ -6,10 +6,29 @@
     "orientation": "portrait",
     "scheme": "accident",
     "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
     "android": {
-      "package": "com.example.accident"
+      "package": "tech.soliventa.accident",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1C261E"
+      }
     },
-    "plugins": ["expo-router", "expo-secure-store"],
+    "ios": {
+      "bundleIdentifier": "tech.soliventa.accident"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "backgroundColor": "#1C261E",
+          "imageWidth": 220
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     }

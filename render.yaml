@@ -1,0 +1,29 @@
+# Render Blueprint for the Accident API.
+# Nothing deploys until you connect this repo in Render and approve it.
+# Secrets are marked `sync: false`: Render asks for them in the dashboard.
+services:
+  - type: web
+    name: accident-api
+    runtime: node
+    # Closest Render region to the Supabase project (eu-central-1).
+    region: frankfurt
+    # `free` sleeps when idle, which makes the first request slow. Use
+    # `starter` or higher for real players; `free` is fine for a smoke test.
+    plan: starter
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --workspace @accident/api --include-workspace-root
+    startCommand: npm run start --workspace @accident/api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: IDEMPOTENCY_HMAC_SECRET
+        sync: false

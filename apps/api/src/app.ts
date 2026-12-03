@@ -29,6 +29,9 @@ export const roomService = defaultDependencies?.roomService ?? null;
 export function createApp(dependencies?: AppDependencies): express.Express {
   const application = express();
   application.disable("x-powered-by");
+  if (environment.TRUST_PROXY > 0) {
+    application.set("trust proxy", environment.TRUST_PROXY);
+  }
   application.use(express.json({ limit: "16kb" }));
   application.use(requestContext);
 
