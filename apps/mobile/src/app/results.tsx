@@ -127,7 +127,7 @@ export default function ResultsScreen() {
           completedMatch.mode === "controlled"
             ? "controlled duel"
             : "offline benchmark"
-        } in ${attempts} rounds (bot target ${resultLevel.soloPar}).`,
+        } in ${attempts} ${attempts === 1 ? "round" : "rounds"}.`,
       });
     } catch (shareError) {
       console.error("Unable to share match result", shareError);
@@ -167,8 +167,8 @@ export default function ResultsScreen() {
         </Text>
         <Text style={styles.detail}>{resultDetail}</Text>
         <Text style={styles.meta}>
-          {resultLevel.label} · {attempts} {attempts === 1 ? "round" : "rounds"}{" "}
-          · target {resultLevel.soloPar}
+          {resultLevel.label} · {attempts} {attempts === 1 ? "round" : "rounds"}
+          {match.mode === "controlled" ? "" : ` · par ${resultLevel.soloPar}`}
         </Text>
         {botCrackedOn > 0 ? (
           <Text style={styles.cracked}>

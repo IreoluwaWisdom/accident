@@ -7,6 +7,15 @@ import { AppHeader, PrimaryButton, ScreenShell, Tile } from "../components/ui";
 import { useLocalStore } from "../features/local/local-store-provider";
 import { colors, radius, space, type } from "../theme";
 
+/** Describes the challenge without revealing the computer's target round. */
+function flavour(length: number): string {
+  return length <= 3
+    ? "A gentle start"
+    : length === 4
+      ? "It starts to bite"
+      : "Little room for error";
+}
+
 const numericLevels = LEVELS.filter(
   (level) => level.progression === "standard",
 );
@@ -65,7 +74,7 @@ export default function DifficultyScreen() {
             <Pressable
               key={level.id}
               accessibilityRole="button"
-              accessibilityLabel={`${level.label}. ${level.length} digits. Computer finishes in ${level.soloPar} rounds.${unlocked ? "" : ` Locked. ${lockReason}`}`}
+              accessibilityLabel={`${level.label}. ${level.length} digits. ${flavour(level.length)}.${unlocked ? "" : ` Locked. ${lockReason}`}`}
               accessibilityState={{ disabled }}
               disabled={disabled}
               onPress={() =>
@@ -94,7 +103,7 @@ export default function DifficultyScreen() {
                 <Text style={styles.levelName}>{level.label}</Text>
                 <Text style={styles.levelMeta}>
                   {unlocked
-                    ? `${level.length} digits · target ${level.soloPar}`
+                    ? `${level.length} digits · ${flavour(level.length)}`
                     : lockReason}
                 </Text>
               </View>
