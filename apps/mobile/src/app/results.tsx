@@ -151,6 +151,10 @@ export default function ResultsScreen() {
           ] as const)
         : ([["Benchmark code", match.secret]] as const);
   const shownGuesses = view === "you" ? playerGuesses : botGuesses;
+  const botCrackedOn =
+    match.mode === "controlled"
+      ? botGuesses.findIndex((record) => record.code === match.humanSecret) + 1
+      : 0;
 
   return (
     <ScreenShell>
@@ -166,6 +170,11 @@ export default function ResultsScreen() {
           {resultLevel.label} · {attempts} {attempts === 1 ? "round" : "rounds"}{" "}
           · target {resultLevel.soloPar}
         </Text>
+        {botCrackedOn > 0 ? (
+          <Text style={styles.cracked}>
+            The computer cracked your code on round {botCrackedOn}.
+          </Text>
+        ) : null}
       </FadeIn>
 
       {secrets ? (
@@ -244,6 +253,7 @@ const styles = StyleSheet.create({
   headline: { fontSize: type.result, fontWeight: "800", letterSpacing: -0.5 },
   detail: { color: colors.ink, fontSize: type.body, lineHeight: 23 },
   meta: { color: colors.mutedText, fontSize: type.label },
+  cracked: { color: colors.accentText, fontSize: type.body, fontWeight: "700" },
   secrets: {
     flexDirection: "row",
     flexWrap: "wrap",

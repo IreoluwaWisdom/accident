@@ -26,6 +26,7 @@ import {
   IconButton,
   PrimaryButton,
   ReadyPills,
+  RivalStrip,
   RoomCodeCard,
   ScreenShell,
   SecondaryButton,
@@ -219,6 +220,39 @@ export default function FriendRoomScreen() {
   const finalOutcome = snapshot?.result?.outcome;
   const finalWinner = snapshot?.result?.winnerSlot;
   const ownSlot = snapshot?.self.slot;
+  const hasSnapshot = snapshot !== null;
+  const opponentLocked = snapshot?.opponent.submittedThisRound ?? false;
+  const selfLocked = snapshot?.self.submittedThisRound ?? false;
+  const resolvedCount = snapshot?.resolvedRounds.length ?? 0;
+  const previousOpponentLocked = useRef<boolean | null>(null);
+  const previousResolvedCount = useRef<number | null>(null);
+  useEffect(() => {
+    if (!hasSnapshot) {
+      return;
+    }
+    // Friend just locked in while you are still choosing: a soft nudge.
+    if (
+      previousOpponentLocked.current === false &&
+      opponentLocked &&
+      !selfLocked
+    ) {
+      haptic.confirm();
+    }
+    previousOpponentLocked.current = opponentLocked;
+  }, [hasSnapshot, opponentLocked, selfLocked]);
+  useEffect(() => {
+    if (!hasSnapshot) {
+      return;
+    }
+    // A round just resolved and both results appeared.
+    if (
+      previousResolvedCount.current !== null &&
+      resolvedCount > previousResolvedCount.current
+    ) {
+      haptic.confirm();
+    }
+    previousResolvedCount.current = resolvedCount;
+  }, [hasSnapshot, resolvedCount]);
   const previousStatus = useRef(finalStatus);
   useEffect(() => {
     const was = previousStatus.current;
@@ -650,6 +684,19 @@ export default function FriendRoomScreen() {
   /* ---------------- Playing: arena ---------------- */
   if (playing) {
     const submitted = snapshot.self.submittedThisRound;
+    const opponentIn = snapshot.opponent.submittedThisRound;
+    const finalRound = snapshot.round >= snapshot.maxRounds;
+    const tensionCaption =
+      !submitted && opponentIn
+        ? "Your friend has locked in. Your move."
+        : submitted && !opponentIn
+          ? "Guess sent. Waiting for your friend."
+          : submitted && opponentIn
+            ? "Both locked in. Revealing…"
+            : finalRound
+              ? "Final round. No more chances."
+              : "Both guesses are revealed together.";
+    const tensionHot = (!submitted && opponentIn) || finalRound;
     return (
       <ScreenShell scroll={false}>
         {leaveSheet}
@@ -660,6 +707,24 @@ export default function FriendRoomScreen() {
           right={leaveButton}
         />
         {banner}
+        <RivalStrip
+          name="Friend"
+          caption={tensionCaption}
+          hot={tensionHot}
+          total={snapshot.maxRounds}
+          done={snapshot.resolvedRounds.length}
+          last={lastOpponent}
+          compact={compact}
+        >
+          <ReadyPills
+            readyWord="locked in"
+            waitingWord="still choosing"
+            items={[
+              { label: "You", ready: snapshot.self.submittedThisRound },
+              { label: "Friend", ready: snapshot.opponent.submittedThisRound },
+            ]}
+          />
+        </RivalStrip>
         <SegmentedControl
           value={view}
           onChange={setView}
@@ -668,13 +733,6 @@ export default function FriendRoomScreen() {
             ["rival", "Friend", "Friend's guesses"],
           ]}
         />
-        {compact ? null : (
-          <Text style={styles.status} accessibilityLiveRegion="polite">
-            {lastOpponent
-              ? `Friend's last result: ${lastOpponent.clue.dead} Dead · ${lastOpponent.clue.injured} Injured`
-              : "Both guesses are revealed together."}
-          </Text>
-        )}
         <GuessBoard
           guesses={
             view === "you" ? resolvedHistory.own : resolvedHistory.opponent

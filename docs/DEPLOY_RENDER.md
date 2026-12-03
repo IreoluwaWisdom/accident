@@ -22,7 +22,7 @@ Blueprint: `render.yaml` at the repository root. Nothing deploys until you conne
 
 ## Build details
 
-- Build: `npm ci --workspace @accident/api --include-workspace-root` installs only the API and the shared packages it uses (`@accident/contracts`, `@accident/game-core`). This was verified in a clean copy of the repo.
+- Build: `npm ci --workspace @accident/api --workspace @accident/contracts --workspace @accident/game-core --include-workspace-root` installs the API and explicitly links the two shared workspaces it uses. Listing the shared workspaces is required on Render; selecting only the API workspace can leave `@accident/game-core` unavailable at runtime.
 - Start: `npm run start --workspace @accident/api` runs the TypeScript source with `tsx` (no separate build step). `tsx` is an API dependency.
 - The API warms one database connection at startup and keeps connections alive for 5 minutes. Verified bearer tokens are cached for up to 60 seconds.
 

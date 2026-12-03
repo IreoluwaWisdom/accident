@@ -30,6 +30,13 @@ Spec: `Accident_UI_UX_Design_Brief.md`. Game rules, solver, store and API are un
 - Haptics: key tap, accepted guess/lock, win (success), loss (warning). Friend results vibrate only when a live match ends, and solo results only when the match finished in the last 15 seconds, so reopening a result stays quiet.
 - Short screens (< 700dp tall) drop the arena status line so the board keeps room.
 
+## Tension
+
+- `RivalStrip` + `RoundTrack` sit above the board in both arenas. Solo: a segmented track toward the computer's target round, the computer's latest real guess and clue (fades in each round, with "Closing in" when its Dead count is length-1 or more) and a live caption ("3 guesses left to beat the computer" → "Final round. Crack it now for a draw."). A light haptic marks each computer guess, a firmer one when it is close.
+- Friend: the same strip with "You / Friend: locked in vs still choosing" pills driven by the server's real `submittedThisRound` flags, captions such as "Your friend has locked in. Your move." and "Both locked in. Revealing…", a soft haptic when the friend locks in first, and another when a round resolves.
+- Solo results state the round on which the computer cracked your code.
+- Nothing is delayed or faked: all values come from results already revealed by the engine or the server, and input is never blocked.
+
 ## Not yet done
 
 - Friend flow has only been type-checked and exported, not run against staging or on two devices.

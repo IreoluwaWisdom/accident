@@ -46,6 +46,10 @@ export const feedback = {
   confirm(): void {
     safely(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
   },
+  /** The rival landed a guess that is close to cracking the code. */
+  close(): void {
+    safely(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
+  },
   /** Victory. */
   win(): void {
     safely(() =>

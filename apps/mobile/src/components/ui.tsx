@@ -648,14 +648,20 @@ export function RoomCodeCard({
 /** Two-player readiness indicators. */
 export function ReadyPills({
   items,
-}: Readonly<{ items: readonly { label: string; ready: boolean }[] }>) {
+  readyWord = "ready",
+  waitingWord = "not ready",
+}: Readonly<{
+  items: readonly { label: string; ready: boolean }[];
+  readyWord?: string;
+  waitingWord?: string;
+}>) {
   return (
     <View style={styles.pills}>
       {items.map((item) => (
         <View
           key={item.label}
           accessible
-          accessibilityLabel={`${item.label}: ${item.ready ? "ready" : "not ready"}`}
+          accessibilityLabel={`${item.label}: ${item.ready ? readyWord : waitingWord}`}
           style={[
             styles.pill,
             { backgroundColor: item.ready ? colors.winBg : colors.disabledBg },
@@ -672,6 +678,120 @@ export function ReadyPills({
           </Text>
         </View>
       ))}
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Tension: round track and rival strip                                */
+/* ------------------------------------------------------------------ */
+
+/** Segmented progress toward the round limit. `hot` warms the colour. */
+export function RoundTrack({
+  total,
+  done,
+  hot = false,
+}: Readonly<{ total: number; done: number; hot?: boolean }>) {
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`Round ${Math.min(done + 1, total)} of ${total}`}
+      accessibilityValue={{ min: 0, max: total, now: done }}
+      style={styles.track}
+    >
+      {Array.from({ length: total }, (_, index) => {
+        const filled = index < done;
+        const current = index === done;
+        return (
+          <View
+            key={index}
+            style={[
+              styles.trackSegment,
+              {
+                backgroundColor: filled
+                  ? hot
+                    ? colors.accent
+                    : colors.ink
+                  : current
+                    ? colors.accent
+                    : colors.border,
+                opacity: filled || current ? 1 : 0.7,
+              },
+            ]}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * What the other side has done, always visible above the board: a caption,
+ * how far the round count has advanced, and their latest revealed guess.
+ * Everything shown comes from real, already-revealed results.
+ */
+export function RivalStrip({
+  name,
+  caption,
+  hot = false,
+  total,
+  done,
+  last,
+  closing = false,
+  compact = false,
+  children,
+}: Readonly<{
+  name: string;
+  caption: string;
+  hot?: boolean;
+  total: number;
+  done: number;
+  last?: GuessRecord;
+  closing?: boolean;
+  compact?: boolean;
+  children?: ReactNode;
+}>) {
+  const lastLabel = last
+    ? ` ${name}'s last guess: ${[...last.code].join(" ")}. ${last.clue.dead} Dead, ${last.clue.injured} Injured.`
+    : "";
+  return (
+    <View
+      accessible
+      accessibilityLiveRegion="polite"
+      accessibilityLabel={`${caption}.${lastLabel}`}
+      style={styles.strip}
+    >
+      <View style={styles.stripTop}>
+        <Text style={styles.stripName}>{name}</Text>
+        <Text
+          style={[
+            styles.stripCaption,
+            hot && { color: colors.accentText, fontWeight: "800" },
+          ]}
+        >
+          {caption}
+        </Text>
+      </View>
+      <RoundTrack total={total} done={done} hot={hot} />
+      {children}
+      {last && !compact ? (
+        <FadeIn key={done} duration={220} distance={6}>
+          <View style={styles.stripLast}>
+            <Text style={styles.stripLastLabel}>Last guess</Text>
+            <View style={styles.stripTiles}>
+              {[...last.code].map((symbol, index) => (
+                <Tile key={index} symbol={symbol} size={28} />
+              ))}
+            </View>
+            <View style={styles.stripClues}>
+              <ClueBadge kind="dead" count={last.clue.dead} />
+              <ClueBadge kind="injured" count={last.clue.injured} />
+            </View>
+            {closing ? <Text style={styles.closing}>Closing in</Text> : null}
+          </View>
+        </FadeIn>
+      ) : null}
     </View>
   );
 }
@@ -808,6 +928,32 @@ export function GuessBoard({
 }
 
 const styles = StyleSheet.create({
+  track: { flexDirection: "row", gap: 3, height: 6 },
+  trackSegment: { borderRadius: 3, flex: 1 },
+  strip: { gap: space.sm, paddingVertical: space.sm },
+  stripTop: {
+    alignItems: "baseline",
+    flexDirection: "row",
+    gap: space.md,
+    justifyContent: "space-between",
+  },
+  stripName: { color: colors.ink, fontSize: 14, fontWeight: "800" },
+  stripCaption: {
+    color: colors.mutedText,
+    flexShrink: 1,
+    fontSize: 14,
+    textAlign: "right",
+  },
+  stripLast: {
+    alignItems: "center",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space.sm,
+  },
+  stripLastLabel: { color: colors.mutedText, fontSize: 13 },
+  stripTiles: { flexDirection: "row", gap: 3 },
+  stripClues: { flexDirection: "row", gap: space.xs },
+  closing: { color: colors.accentText, fontSize: 13, fontWeight: "800" },
   scrim: {
     backgroundColor: "rgba(32, 40, 32, 0.45)",
     flex: 1,

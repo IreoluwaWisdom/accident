@@ -20,6 +20,7 @@ import {
   GuessBoard,
   IconButton,
   PrimaryButton,
+  RivalStrip,
   ScreenShell,
   SegmentedControl,
   UtilityKey,
@@ -90,6 +91,17 @@ export default function PlayScreen() {
   const alreadyGuessed = playerGuesses.some((record) => record.code === guess);
   const complete = guess.length === activeLevel.length;
   const lastBot = botGuesses[botGuesses.length - 1];
+  const round = playerGuesses.length + 1;
+  const finalRound = round >= activeLevel.soloPar;
+  const guessesLeft = Math.max(activeLevel.soloPar - round, 0);
+  const hot = guessesLeft <= 2;
+  const closing =
+    lastBot !== undefined && lastBot.clue.dead >= activeLevel.length - 1;
+  const tensionCaption = finalRound
+    ? "Final round. Crack it now for a draw."
+    : controlled
+      ? `${guessesLeft} ${guessesLeft === 1 ? "guess" : "guesses"} left to beat the computer`
+      : `Par ${activeLevel.soloPar} · ${guessesLeft} ${guessesLeft === 1 ? "guess" : "guesses"} left`;
 
   async function submit(): Promise<void> {
     if (submitting || !complete || alreadyGuessed) {
@@ -99,7 +111,16 @@ export default function PlayScreen() {
     setError(null);
     try {
       const nextData = await store.submitGuess(guess);
-      feedback.confirm();
+      const nextMatch = nextData.activeMatch;
+      const nextRound =
+        nextMatch?.mode === "controlled"
+          ? nextMatch.rounds[nextMatch.rounds.length - 1]
+          : undefined;
+      if (nextRound && nextRound.botClue.dead >= activeLevel.length - 1) {
+        feedback.close();
+      } else {
+        feedback.confirm();
+      }
       setGuess("");
       if (nextData.activeMatch?.status !== "playing") {
         router.replace("/results");
@@ -181,6 +202,16 @@ export default function PlayScreen() {
         }
       />
 
+      <RivalStrip
+        name={controlled ? "Computer" : "Benchmark"}
+        caption={tensionCaption}
+        hot={hot}
+        total={activeLevel.soloPar}
+        done={playerGuesses.length}
+        last={controlled ? lastBot : undefined}
+        closing={closing}
+        compact={compact}
+      />
       {controlled ? (
         <SegmentedControl
           value={view}
@@ -191,15 +222,6 @@ export default function PlayScreen() {
           ]}
         />
       ) : null}
-      {compact ? null : (
-        <Text style={styles.status} accessibilityLiveRegion="polite">
-          {controlled
-            ? lastBot
-              ? `Computer's last guess: ${lastBot.clue.dead} Dead · ${lastBot.clue.injured} Injured`
-              : "Computer is waiting for your first guess."
-            : "Solve the fixed code before the benchmark."}
-        </Text>
-      )}
 
       <GuessBoard
         guesses={view === "you" ? playerGuesses : botGuesses}
@@ -314,12 +336,6 @@ export default function PlayScreen() {
 
 const styles = StyleSheet.create({
   headerRight: { flexDirection: "row" },
-  status: {
-    color: colors.mutedText,
-    fontSize: 14,
-    paddingVertical: space.sm,
-    textAlign: "center",
-  },
   dock: { gap: space.sm, paddingBottom: space.sm },
   notesToggle: {
     alignItems: "center",
