@@ -122,6 +122,8 @@ export interface RoomRepository {
   transaction<T>(
     operation: (transaction: RoomTransaction) => Promise<T>,
   ): Promise<T>;
+  /** Optional: open a connection ahead of the first request. */
+  warmUp?(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -151,6 +153,10 @@ export class PostgresRoomRepository implements RoomRepository {
     } finally {
       client.release();
     }
+  }
+
+  async warmUp(): Promise<void> {
+    await this.pool.query("SELECT 1");
   }
 
   close(): Promise<void> {

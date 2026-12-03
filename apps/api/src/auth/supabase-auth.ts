@@ -10,8 +10,36 @@ export interface AuthVerifier {
   verify(accessToken: string): Promise<AuthenticatedUser | null>;
 }
 
+const CACHE_TTL_MS = 60_000;
+const CACHE_MAX_ENTRIES = 1_000;
+
+/** Reads `exp` (ms) from a JWT payload. Only used to cap cache lifetime. */
+function tokenExpiryMs(accessToken: string): number | null {
+  const payload = accessToken.split(".")[1];
+  if (!payload) {
+    return null;
+  }
+  try {
+    const parsed: unknown = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8"),
+    );
+    const exp =
+      typeof parsed === "object" && parsed !== null && "exp" in parsed
+        ? (parsed as { exp: unknown }).exp
+        : null;
+    return typeof exp === "number" ? exp * 1_000 : null;
+  } catch {
+    return null;
+  }
+}
+
 export class SupabaseAuthVerifier implements AuthVerifier {
   private readonly userEndpoint: string;
+  /** Short-lived cache of tokens already verified by Supabase Auth. */
+  private readonly verified = new Map<
+    string,
+    { user: AuthenticatedUser; until: number }
+  >();
 
   constructor(
     supabaseUrl: string,
@@ -22,6 +50,32 @@ export class SupabaseAuthVerifier implements AuthVerifier {
   }
 
   async verify(accessToken: string): Promise<AuthenticatedUser | null> {
+    const now = Date.now();
+    const cached = this.verified.get(accessToken);
+    if (cached && cached.until > now) {
+      return cached.user;
+    }
+    this.verified.delete(accessToken);
+    const user = await this.verifyRemotely(accessToken);
+    if (user) {
+      if (this.verified.size >= CACHE_MAX_ENTRIES) {
+        const oldest = this.verified.keys().next().value;
+        if (oldest !== undefined) {
+          this.verified.delete(oldest);
+        }
+      }
+      const expiry = tokenExpiryMs(accessToken);
+      this.verified.set(accessToken, {
+        user,
+        until: Math.min(now + CACHE_TTL_MS, expiry ?? Infinity),
+      });
+    }
+    return user;
+  }
+
+  private async verifyRemotely(
+    accessToken: string,
+  ): Promise<AuthenticatedUser | null> {
     let response: Response;
     try {
       response = await this.fetcher(this.userEndpoint, {

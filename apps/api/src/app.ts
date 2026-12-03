@@ -85,7 +85,8 @@ function createConfiguredDependencies(): AppDependencies | undefined {
     connectionString: DATABASE_URL,
     max: 10,
     connectionTimeoutMillis: 5_000,
-    idleTimeoutMillis: 30_000,
+    idleTimeoutMillis: 300_000,
+    keepAlive: true,
     application_name: "accident-api",
   });
   const repository: RoomRepository = new PostgresRoomRepository(pool);

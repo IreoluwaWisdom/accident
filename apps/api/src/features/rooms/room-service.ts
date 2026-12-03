@@ -594,6 +594,10 @@ export class RoomService {
     });
   }
 
+  async warmUp(): Promise<void> {
+    await this.repository.warmUp?.();
+  }
+
   async close(): Promise<void> {
     await this.repository.close();
   }

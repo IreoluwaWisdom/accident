@@ -59,3 +59,41 @@ test("surfaces authentication provider outages as service unavailable", async ()
     (error: unknown) => error instanceof ApiError && error.status === 503,
   );
 });
+
+test("reuses a recent successful verification instead of calling Supabase again", async () => {
+  let calls = 0;
+  const verifier = new SupabaseAuthVerifier(
+    "https://example.supabase.co",
+    "sb_publishable_test",
+    async () => {
+      calls += 1;
+      return new Response(
+        JSON.stringify({ id: "00000000-0000-4000-8000-000000000001" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    },
+  );
+
+  await verifier.verify("token-a");
+  await verifier.verify("token-a");
+  await verifier.verify("token-b");
+
+  assert.equal(calls, 2);
+});
+
+test("does not cache rejected tokens", async () => {
+  let calls = 0;
+  const verifier = new SupabaseAuthVerifier(
+    "https://example.supabase.co",
+    "sb_publishable_test",
+    async () => {
+      calls += 1;
+      return new Response(null, { status: 401 });
+    },
+  );
+
+  await verifier.verify("bad");
+  await verifier.verify("bad");
+
+  assert.equal(calls, 2);
+});

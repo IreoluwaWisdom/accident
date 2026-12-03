@@ -7,6 +7,13 @@ const server = app.listen(environment.PORT, () => {
     console.warn(
       "Friend rooms are disabled until staging configuration is set",
     );
+  } else {
+    // Open a database connection now so the first player doesn't wait for it.
+    void roomService.warmUp().catch((warmError: unknown) => {
+      console.error("Database warm-up failed", {
+        errorName: warmError instanceof Error ? warmError.name : "UnknownError",
+      });
+    });
   }
 });
 
