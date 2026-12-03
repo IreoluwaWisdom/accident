@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import type { ErrorBoundaryProps } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -95,9 +96,26 @@ function AppRoutes() {
     <Stack
       screenOptions={{
         headerShown: false,
+        animation: "fade",
+        animationDuration: 180,
         contentStyle: { backgroundColor: colors.canvas },
       }}
     />
+  );
+}
+
+/** Last line of defence: an unexpected crash shows an app-styled recovery screen. */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return (
+    <Page>
+      <PageTitle title="Something went wrong" />
+      <Panel>
+        <Text style={styles.body}>
+          The screen hit an unexpected problem. Your saved progress is safe.
+        </Text>
+        <ActionButton title="Try again" onPress={() => void retry()} />
+      </Panel>
+    </Page>
   );
 }
 

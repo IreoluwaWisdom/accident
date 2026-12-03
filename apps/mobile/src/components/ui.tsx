@@ -24,6 +24,11 @@ import { colors, radius, space, tabular, type } from "../theme";
 /* Layout                                                              */
 /* ------------------------------------------------------------------ */
 
+/** Canvas-coloured placeholder so a screen never flashes white while it redirects. */
+export function BlankScreen() {
+  return <View style={{ backgroundColor: colors.canvas, flex: 1 }} />;
+}
+
 export function useGutter(): number {
   const { width } = useWindowDimensions();
   return width < 360 ? space.lg : 20;

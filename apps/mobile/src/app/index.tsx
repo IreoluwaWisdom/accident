@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { LEVELS } from "@accident/game-core";
 
 import {
+  BlankScreen,
   PrimaryButton,
   ScreenShell,
   SecondaryButton,
@@ -18,7 +19,7 @@ export default function HomeScreen() {
   const { snapshot } = useLocalStore();
   const data = snapshot.data;
   if (!data) {
-    return null;
+    return <BlankScreen />;
   }
 
   const gamesPlayed = Object.values(data.stats.byLevel).reduce(

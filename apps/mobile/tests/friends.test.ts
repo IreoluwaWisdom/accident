@@ -5,6 +5,7 @@ import { test } from "node:test";
 import type { RoomSnapshot } from "@accident/contracts";
 
 import { ActiveRoomStore } from "../src/features/friends/active-room-store";
+import { friendErrorMessage } from "../src/features/friends/error-message";
 import {
   chooseLatestSnapshot,
   FriendApiError,
@@ -245,6 +246,25 @@ test("clears a definitive API rejection but retains retryable rate limits", asyn
   assert.equal(
     (await retryable.client.getPendingAction("lobby"))?.operation,
     "join",
+  );
+});
+
+test("normalizes friend errors without exposing internal details", () => {
+  assert.equal(
+    friendErrorMessage(
+      new FriendApiError(500, "INTERNAL_ERROR", "database host leaked"),
+    ),
+    "Something went wrong on our side. Please try again.",
+  );
+  assert.equal(
+    friendErrorMessage(
+      new FriendApiError(418, "UNKNOWN_CODE", "unexpected server detail"),
+    ),
+    "The room request could not be completed. Please try again.",
+  );
+  assert.equal(
+    friendErrorMessage(new Error("sensitive runtime detail")),
+    "Something went wrong. Please try again.",
   );
 });
 

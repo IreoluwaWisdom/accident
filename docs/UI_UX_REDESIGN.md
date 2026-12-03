@@ -59,3 +59,6 @@ Spec: `Accident_UI_UX_Design_Brief.md`. Game rules, solver, store and API are un
 
 ### Own code in view
 A shared `OwnCode` (ui.tsx) shows the player secret as mini tiles during play (solo dock top row beside Notes; friend arena dock). Visible by default, tap to hide.
+
+### Calmer transitions and error safety
+Stack uses a 180 ms fade; tiles no longer pop on first paint; redirecting screens render a canvas placeholder instead of null; the friend room keeps its snapshot on refocus and refresh (no loader flash); a root ErrorBoundary shows a recovery screen.

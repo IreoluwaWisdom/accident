@@ -14,6 +14,7 @@ import type { GuessRecord } from "@accident/game-core";
 
 import {
   AppHeader,
+  BlankScreen,
   ConfirmSheet,
   GuessBoard,
   IconButton,
@@ -85,7 +86,7 @@ export default function PlayScreen() {
   }, [router]);
 
   if (!data || !match || !level || match.status !== "playing") {
-    return null;
+    return <BlankScreen />;
   }
 
   const activeLevel = level;

@@ -5,6 +5,7 @@ import { Share, StyleSheet, Text, View } from "react-native";
 import { LEVELS } from "@accident/game-core";
 
 import {
+  BlankScreen,
   GuessBoard,
   PrimaryButton,
   ScreenShell,
@@ -48,7 +49,7 @@ export default function ResultsScreen() {
   }, [finishedAt, status]);
 
   if (!match || !level || match.status === "playing") {
-    return null;
+    return <BlankScreen />;
   }
 
   const completedMatch = match;

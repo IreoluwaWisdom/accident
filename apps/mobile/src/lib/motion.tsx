@@ -70,8 +70,8 @@ export const feedback = {
 export function FadeIn({
   children,
   delay = 0,
-  duration = 260,
-  distance = 6,
+  duration = 220,
+  distance = 4,
   style,
 }: Readonly<{
   children: ReactNode;
@@ -121,7 +121,13 @@ export function FadeIn({
 export function usePop(trigger: unknown, delay = 0): Animated.Value {
   const reduced = useReducedMotion();
   const scale = useRef(new Animated.Value(1)).current;
+  const mounted = useRef(false);
   useEffect(() => {
+    // Never pop on first paint: tiles that arrive with a screen stay still.
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
     if (!trigger || reduced) {
       scale.setValue(1);
       return;

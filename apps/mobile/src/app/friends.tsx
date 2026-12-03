@@ -14,14 +14,7 @@ import {
   SegmentedControl,
 } from "../components/ui";
 import { colors, radius, space, type } from "../theme";
-import { FriendAuthError } from "../features/friends/auth";
-import { FriendConfigurationError } from "../features/friends/config";
-import {
-  FriendApiError,
-  FriendNetworkError,
-  PendingActionConflictError,
-  PendingActionStorageError,
-} from "../features/friends/room-api-client";
+import { friendErrorMessage } from "../features/friends/error-message";
 import type { PendingRoomAction } from "../features/friends/room-api-client";
 import {
   activeRoomStore,
@@ -70,7 +63,7 @@ export default function FriendsScreen() {
         }
       } catch (loadError) {
         if (active) {
-          setError(errorMessage(loadError));
+          setError(friendErrorMessage(loadError));
         }
       } finally {
         if (active) {
@@ -99,7 +92,7 @@ export default function FriendsScreen() {
       });
       await openRoom(room.roomId);
     } catch (createError) {
-      setError(errorMessage(createError));
+      setError(friendErrorMessage(createError));
       await refreshPendingAction();
     } finally {
       setBusy(false);
@@ -121,7 +114,7 @@ export default function FriendsScreen() {
       });
       await openRoom(room.roomId);
     } catch (joinError) {
-      setError(errorMessage(joinError));
+      setError(friendErrorMessage(joinError));
       await refreshPendingAction();
     } finally {
       setBusy(false);
@@ -139,7 +132,7 @@ export default function FriendsScreen() {
       const room = await getFriendRoomApi().retryPendingAction("lobby");
       await openRoom(room.roomId);
     } catch (retryError) {
-      setError(errorMessage(retryError));
+      setError(friendErrorMessage(retryError));
       await refreshPendingAction();
     } finally {
       setBusy(false);
@@ -155,7 +148,7 @@ export default function FriendsScreen() {
       setPendingAction(await getFriendRoomApi().getPendingAction("lobby"));
     } catch (pendingError) {
       setPendingAction(null);
-      setError(errorMessage(pendingError));
+      setError(friendErrorMessage(pendingError));
     }
   }
 
@@ -298,20 +291,6 @@ export default function FriendsScreen() {
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
     </ScreenShell>
   );
-}
-
-function errorMessage(error: unknown): string {
-  if (
-    error instanceof FriendApiError ||
-    error instanceof FriendAuthError ||
-    error instanceof FriendConfigurationError ||
-    error instanceof FriendNetworkError ||
-    error instanceof PendingActionConflictError ||
-    error instanceof PendingActionStorageError
-  ) {
-    return error.message;
-  }
-  return "The friend-room action could not be completed. Try again.";
 }
 
 const styles = StyleSheet.create({

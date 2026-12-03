@@ -39,15 +39,8 @@ import { CenteredLoader, LoadingDots, SyncBar } from "../../components/loaders";
 import { useCodeDraft } from "../../lib/code-draft";
 import { feedback as haptic, FadeIn } from "../../lib/motion";
 import { colors, radius, space, type } from "../../theme";
-import { FriendAuthError } from "./auth";
-import { FriendConfigurationError } from "./config";
-import {
-  chooseLatestSnapshot,
-  FriendApiError,
-  FriendNetworkError,
-  PendingActionConflictError,
-  PendingActionStorageError,
-} from "./room-api-client";
+import { friendErrorMessage } from "./error-message";
+import { chooseLatestSnapshot } from "./room-api-client";
 import type { PendingRoomAction } from "./room-api-client";
 import { activeRoomStore, getFriendRoomApi } from "./services";
 
@@ -80,6 +73,7 @@ export default function FriendRoomScreen() {
   const [appState, setAppState] = useState(AppState.currentState);
   const [isFocused, setIsFocused] = useState(false);
 
+  const hasSnapshotRef = useRef(false);
   const loadRoom = useCallback(
     async (signal?: AbortSignal): Promise<void> => {
       if (!activeRoomId) {
@@ -87,7 +81,10 @@ export default function FriendRoomScreen() {
         setLoading(false);
         return;
       }
-      setLoading(true);
+      // Refreshing a room that is already on screen must not swap it for a loader.
+      if (!hasSnapshotRef.current) {
+        setLoading(true);
+      }
       setError(null);
       try {
         const api = getFriendRoomApi();
@@ -115,7 +112,7 @@ export default function FriendRoomScreen() {
         setPendingLoaded(true);
       } catch (loadError) {
         if (!signal?.aborted) {
-          setError(errorMessage(loadError));
+          setError(friendErrorMessage(loadError));
           setPendingLoaded(false);
         }
       } finally {
@@ -130,7 +127,9 @@ export default function FriendRoomScreen() {
   useFocusEffect(
     useCallback(() => {
       setIsFocused(true);
-      setSnapshot(null);
+      setSnapshot((current) =>
+        current?.roomId === activeRoomId ? current : null,
+      );
       setPendingAction(null);
       setPendingLoaded(false);
       const controller = new AbortController();
@@ -139,8 +138,12 @@ export default function FriendRoomScreen() {
         setIsFocused(false);
         controller.abort();
       };
-    }, [loadRoom]),
+    }, [activeRoomId, loadRoom]),
   );
+
+  useEffect(() => {
+    hasSnapshotRef.current = snapshot !== null;
+  }, [snapshot]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", setAppState);
@@ -187,7 +190,7 @@ export default function FriendRoomScreen() {
         }
         failures += 1;
         if (failures >= 2) {
-          setConnectionNotice(errorMessage(pollError));
+          setConnectionNotice(friendErrorMessage(pollError));
         }
         delayMs = Math.min(delayMs * 2, 15_000);
       }
@@ -322,7 +325,7 @@ export default function FriendRoomScreen() {
       setPendingAction(await getFriendRoomApi().getPendingAction(activeRoomId));
       setPendingLoaded(true);
     } catch (actionError) {
-      setError(errorMessage(actionError));
+      setError(friendErrorMessage(actionError));
       try {
         setPendingAction(
           await getFriendRoomApi().getPendingAction(activeRoomId),
@@ -330,7 +333,7 @@ export default function FriendRoomScreen() {
         setPendingLoaded(true);
       } catch (pendingError) {
         setPendingLoaded(false);
-        setError(errorMessage(pendingError));
+        setError(friendErrorMessage(pendingError));
       }
     } finally {
       setBusy(false);
@@ -423,7 +426,7 @@ export default function FriendRoomScreen() {
       await Clipboard.setStringAsync(snapshot.roomCode);
       setNotice("Room code copied.");
     } catch (copyError) {
-      setError(errorMessage(copyError));
+      setError(friendErrorMessage(copyError));
     }
   }
 
@@ -436,7 +439,7 @@ export default function FriendRoomScreen() {
         message: `Join my Accident friend match with room code ${snapshot.roomCode}.`,
       });
     } catch (shareError) {
-      setError(errorMessage(shareError));
+      setError(friendErrorMessage(shareError));
     }
   }
 
@@ -1019,20 +1022,6 @@ function resultOutcome(
     detail: "This room timed out and its codes were deleted.",
     color: colors.warningFg,
   };
-}
-
-function errorMessage(error: unknown): string {
-  if (
-    error instanceof FriendApiError ||
-    error instanceof FriendNetworkError ||
-    error instanceof FriendAuthError ||
-    error instanceof FriendConfigurationError ||
-    error instanceof PendingActionConflictError ||
-    error instanceof PendingActionStorageError
-  ) {
-    return error.message;
-  }
-  return "The friend room could not be reached. Retry to fetch the latest server state.";
 }
 
 const styles = StyleSheet.create({

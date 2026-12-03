@@ -3,7 +3,13 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { LEVELS } from "@accident/game-core";
 
-import { AppHeader, PrimaryButton, ScreenShell, Tile } from "../components/ui";
+import {
+  AppHeader,
+  BlankScreen,
+  PrimaryButton,
+  ScreenShell,
+  Tile,
+} from "../components/ui";
 import { useLocalStore } from "../features/local/local-store-provider";
 import { colors, radius, space, type } from "../theme";
 
@@ -25,7 +31,7 @@ export default function DifficultyScreen() {
   const { snapshot } = useLocalStore();
   const data = snapshot.data;
   if (!data) {
-    return null;
+    return <BlankScreen />;
   }
 
   const activeMatch = data.activeMatch?.status === "playing";

@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { LEVELS } from "@accident/game-core";
 
 import {
+  BlankScreen,
   AppHeader,
   ConfirmSheet,
   ScreenShell,
@@ -20,7 +21,7 @@ export default function StatsScreen() {
   const [resetError, setResetError] = useState<string | null>(null);
   const data = snapshot.data;
   if (!data) {
-    return null;
+    return <BlankScreen />;
   }
 
   const totals = Object.values(data.stats.byLevel).reduce(
