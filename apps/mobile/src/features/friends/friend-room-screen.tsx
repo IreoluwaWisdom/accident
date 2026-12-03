@@ -1002,7 +1002,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   dock: { gap: space.sm, paddingBottom: space.sm },
-  secretLine: { alignItems: "center", justifyContent: "center", minHeight: 36 },
+  secretLine: { alignItems: "center", justifyContent: "center", minHeight: 48 },
   secretLineText: { color: colors.mutedText, fontSize: 14, fontWeight: "600" },
   waitingCard: {
     alignItems: "center",

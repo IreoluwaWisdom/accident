@@ -10,9 +10,7 @@ export type FriendConfiguration = z.infer<typeof friendConfigurationSchema>;
 
 export class FriendConfigurationError extends Error {
   constructor() {
-    super(
-      "Friend matches are not configured. Set the public Supabase and API URL values in the local environment.",
-    );
+    super("Friend matches aren't available on this build yet.");
     this.name = "FriendConfigurationError";
   }
 }

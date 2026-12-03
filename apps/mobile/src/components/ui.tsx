@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import type { ReactNode } from "react";
 import {
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -31,23 +32,24 @@ export function ScreenShell({
   scroll = true,
 }: Readonly<{ children: ReactNode; scroll?: boolean }>) {
   const gutter = useGutter();
+  // Always scrollable so large text or a small screen never clips content.
+  // `flexGrow` lets flex:1 children (arena board, hero) fill a tall screen.
   return (
     <SafeAreaView style={styles.shell}>
-      {scroll ? (
+      <KeyboardAvoidingView style={styles.shellFill} behavior="padding">
         <ScrollView
           contentContainerStyle={[
             styles.shellScroll,
             { paddingHorizontal: gutter },
+            !scroll && { paddingBottom: space.sm },
           ]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
         >
           {children}
         </ScrollView>
-      ) : (
-        <View style={[styles.shellFill, { paddingHorizontal: gutter }]}>
-          {children}
-        </View>
-      )}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -274,6 +276,7 @@ export function Tile({
       ]}
     >
       <Text
+        maxFontSizeMultiplier={1.2}
         style={[
           styles.tileText,
           tabular,
@@ -358,7 +361,9 @@ export function UtilityKey({
         pressed && !disabled && styles.keyPressed,
       ]}
     >
-      <Text style={styles.keyUtilityText}>{label}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={styles.keyUtilityText}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -410,6 +415,7 @@ export function DigitKeypad({
                 ]}
               >
                 <Text
+                  maxFontSizeMultiplier={1.3}
                   style={[
                     styles.keyText,
                     tabular,
@@ -735,6 +741,7 @@ export function GuessBoard({
         <ScrollView
           ref={ref}
           style={styles.boardScroll}
+          nestedScrollEnabled
           contentContainerStyle={styles.boardContent}
           accessibilityLabel="Guess history"
           onContentSizeChange={() => {
@@ -833,7 +840,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: radius.button - 3,
     justifyContent: "center",
-    minHeight: 40,
+    minHeight: 48,
     minWidth: 104,
     paddingHorizontal: space.lg,
   },
@@ -962,7 +969,7 @@ const styles = StyleSheet.create({
   },
   clues: { alignItems: "flex-end", gap: space.xs },
 
-  board: { flex: 1 },
+  board: { flex: 1, minHeight: 150 },
   legend: {
     color: colors.mutedText,
     fontSize: 13,

@@ -15,7 +15,7 @@ export const colors = {
   warningBg: "#FFF0CA",
   warningFg: "#765213",
   disabledBg: "#EAE6DC",
-  disabledFg: "#666D62",
+  disabledFg: "#5C6358",
   onInk: "#FFFCF5",
 } as const;
 

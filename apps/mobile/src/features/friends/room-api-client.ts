@@ -128,9 +128,7 @@ export class FriendNetworkError extends Error {
 
 export class PendingActionConflictError extends Error {
   constructor() {
-    super(
-      "A previous room action is still awaiting confirmation. Retry it before starting another action.",
-    );
+    super("Your last move is still being confirmed. Tap Retry first.");
     this.name = "PendingActionConflictError";
   }
 }

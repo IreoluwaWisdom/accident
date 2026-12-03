@@ -49,7 +49,11 @@ export default function HomeScreen() {
         <Text style={styles.tagline}>Think twice. Guess right.</Text>
       </View>
 
-      <View style={styles.hero} accessibilityElementsHidden>
+      <View
+        style={styles.hero}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
         <View style={{ transform: [{ rotate: "-8deg" }] }}>
           <Tile symbol="?" size={72} tone="ink" />
         </View>

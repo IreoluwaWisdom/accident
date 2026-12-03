@@ -12,7 +12,6 @@ import {
   PrimaryButton,
   ScreenShell,
   SegmentedControl,
-  Tile,
 } from "../components/ui";
 import { colors, radius, space, type } from "../theme";
 import { FriendAuthError } from "../features/friends/auth";
@@ -174,6 +173,21 @@ export default function FriendsScreen() {
       </Text>
       <Text style={styles.sub}>Private match with one friend.</Text>
 
+      <View style={styles.nameRow}>
+        <Text style={styles.nameLabel}>Playing as</Text>
+        <TextInput
+          accessibilityLabel="Your display name"
+          autoCapitalize="words"
+          autoCorrect={false}
+          maxLength={32}
+          onChangeText={setDisplayName}
+          returnKeyType="done"
+          selectTextOnFocus
+          style={styles.nameInput}
+          value={displayName}
+        />
+      </View>
+
       {activeRoomId ? (
         <View style={styles.resume}>
           <PrimaryButton
@@ -226,19 +240,10 @@ export default function FriendsScreen() {
                   onPress={() => setLevelId(id)}
                   style={[styles.level, selected && styles.levelSelected]}
                 >
-                  <View style={styles.levelTiles}>
-                    {Array.from(
-                      { length: definition?.length ?? 3 },
-                      (_, index) => (
-                        <Tile
-                          key={index}
-                          symbol="?"
-                          size={22}
-                          tone={selected ? "ink" : "surface"}
-                        />
-                      ),
-                    )}
-                  </View>
+                  <Text style={styles.levelDigits}>
+                    {definition?.length ?? 3}
+                  </Text>
+                  <Text style={styles.levelDigitsLabel}>digits</Text>
                   <Text style={styles.levelName}>
                     {definition?.label ?? id}
                   </Text>
@@ -288,20 +293,6 @@ export default function FriendsScreen() {
         </Text>
       ) : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-
-      <View style={styles.nameRow}>
-        <Text style={styles.nameLabel}>Playing as</Text>
-        <TextInput
-          accessibilityLabel="Display name"
-          autoCapitalize="words"
-          autoCorrect={false}
-          maxLength={32}
-          onChangeText={setDisplayName}
-          returnKeyType="done"
-          style={styles.nameInput}
-          value={displayName}
-        />
-      </View>
     </ScreenShell>
   );
 }
@@ -345,11 +336,16 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: space.sm,
     justifyContent: "center",
-    minHeight: 84,
+    minHeight: 104,
     padding: space.sm,
   },
   levelSelected: { borderColor: colors.ink },
-  levelTiles: { flexDirection: "row", gap: 3 },
+  levelDigits: { color: colors.ink, fontSize: 28, fontWeight: "800" },
+  levelDigitsLabel: {
+    color: colors.mutedText,
+    fontSize: 13,
+    marginTop: -space.xs,
+  },
   levelName: { color: colors.ink, fontSize: 14, fontWeight: "700" },
   input: {
     backgroundColor: colors.surface,
@@ -372,7 +368,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: space.md,
     justifyContent: "center",
-    marginTop: space.xl,
+    marginBottom: space.sm,
   },
   nameLabel: { color: colors.mutedText, fontSize: 14 },
   nameInput: {
