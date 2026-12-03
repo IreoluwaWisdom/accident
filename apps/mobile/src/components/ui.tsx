@@ -1,6 +1,7 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import {
+  Animated,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -15,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { GuessRecord } from "@accident/game-core";
 
+import { feedback, FadeIn, usePop, useShake } from "../lib/motion";
 import { colors, radius, space, tabular, type } from "../theme";
 
 /* ------------------------------------------------------------------ */
@@ -249,12 +251,16 @@ export function Tile({
   size = 56,
   tone = "surface",
   active = false,
+  delay = 0,
 }: Readonly<{
   symbol: string;
   size?: number;
   tone?: "surface" | "ink" | "accent";
   active?: boolean;
+  /** Stagger the pop-in (ms). */
+  delay?: number;
 }>) {
+  const scale = usePop(symbol === "" ? null : symbol, delay);
   const background =
     tone === "ink"
       ? colors.ink
@@ -263,7 +269,7 @@ export function Tile({
         : colors.surface;
   const foreground = tone === "surface" ? colors.ink : colors.onInk;
   return (
-    <View
+    <Animated.View
       style={[
         styles.tile,
         {
@@ -272,6 +278,7 @@ export function Tile({
           backgroundColor: background,
           borderColor: active ? colors.ink : colors.border,
           borderWidth: active ? 2 : 1,
+          transform: [{ scale }],
         },
       ]}
     >
@@ -285,7 +292,7 @@ export function Tile({
       >
         {symbol}
       </Text>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -295,17 +302,26 @@ export function CodeSlots({
   value,
   masked = false,
   label,
+  invalid = false,
 }: Readonly<{
   length: number;
   value: string;
   masked?: boolean;
   label: string;
+  /** Shakes once (with a gentle haptic) each time this turns true. */
+  invalid?: boolean;
 }>) {
+  const shake = useShake(invalid);
+  useEffect(() => {
+    if (invalid) {
+      feedback.warn();
+    }
+  }, [invalid]);
   const { width } = useWindowDimensions();
   const size = width < 360 ? 52 : width < 420 ? 58 : 64;
   const symbols = [...value];
   return (
-    <View
+    <Animated.View
       accessible
       accessibilityLabel={`${label}: ${
         symbols.length === 0
@@ -314,7 +330,7 @@ export function CodeSlots({
             ? `${symbols.length} of ${length} entered, hidden`
             : symbols.join(" ")
       }`}
-      style={styles.slots}
+      style={[styles.slots, { transform: [{ translateX: shake }] }]}
     >
       {Array.from({ length }, (_, index) => {
         const symbol = symbols[index];
@@ -327,7 +343,7 @@ export function CodeSlots({
           />
         );
       })}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -352,7 +368,10 @@ export function UtilityKey({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        feedback.tap();
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.key,
         styles.keyUtility,
@@ -407,7 +426,10 @@ export function DigitKeypad({
                 accessibilityLabel={symbol}
                 accessibilityState={{ disabled: unavailable }}
                 disabled={unavailable}
-                onPress={() => onSymbol(symbol)}
+                onPress={() => {
+                  feedback.tap();
+                  onSymbol(symbol);
+                }}
                 style={({ pressed }) => [
                   styles.key,
                   unavailable && styles.keyDisabled,
@@ -690,9 +712,15 @@ export function GuessRow({
   attempt,
   record,
   latest,
-}: Readonly<{ attempt: number; record: GuessRecord; latest: boolean }>) {
+  animate = false,
+}: Readonly<{
+  attempt: number;
+  record: GuessRecord;
+  latest: boolean;
+  animate?: boolean;
+}>) {
   const { dead, injured } = record.clue;
-  return (
+  const row = (
     <View
       accessible
       accessibilityLabel={`Attempt ${attempt}: ${[...record.code].join(" ")}. ${dead} Dead, ${injured} Injured.`}
@@ -712,6 +740,13 @@ export function GuessRow({
       </View>
     </View>
   );
+  return animate ? (
+    <FadeIn duration={200} distance={10}>
+      {row}
+    </FadeIn>
+  ) : (
+    row
+  );
 }
 
 /** The scrollable deduction board. Scrolls to newest only when a row is added. */
@@ -728,6 +763,11 @@ export function GuessBoard({
 }>) {
   const ref = useRef<ScrollViewInstance | null>(null);
   const lastCount = useRef(guesses.length);
+  const previousLength = useRef(guesses.length);
+  const grewByOne = guesses.length === previousLength.current + 1;
+  useEffect(() => {
+    previousLength.current = guesses.length;
+  }, [guesses.length]);
   return (
     <View style={[styles.board, style]}>
       {showLegend ? (
@@ -758,6 +798,7 @@ export function GuessBoard({
               attempt={index + 1}
               record={record}
               latest={index === guesses.length - 1}
+              animate={grewByOne && index === guesses.length - 1}
             />
           ))}
         </ScrollView>

@@ -23,9 +23,15 @@ Spec: `Accident_UI_UX_Design_Brief.md`. Game rules, solver, store and API are un
 - Decorative home hero hidden from Android screen readers. App locked to the light theme until semantic dark tokens exist.
 - Friendly copy for configuration and pending-request errors; native alerts replaced by `ConfirmSheet`.
 
+## Motion and haptics
+
+- `src/lib/motion.tsx`: reduced-motion hook, haptic helpers (`expo-haptics`) and three tiny native-driver animations (fade-in, tile pop, shake). All skip animation when the OS reduce-motion setting is on.
+- Tiles pop when filled; a new guess row fades in once (not on every poll); a duplicate guess shakes the slots with a gentle haptic; results fade in and reveal secrets with staggered tile pops.
+- Haptics: key tap, accepted guess/lock, win (success), loss (warning). Friend results vibrate only when a live match ends, and solo results only when the match finished in the last 15 seconds, so reopening a result stays quiet.
+- Short screens (< 700dp tall) drop the arena status line so the board keeps room.
+
 ## Not yet done
 
 - Friend flow has only been type-checked and exported, not run against staging or on two devices.
-- Haptics, result animation, reduced-motion handling.
 - Visual check at 320/360/390/440dp on a real device, large-font check, screenshots.
 - Friend flow: staging migration and two-device acceptance still pending.

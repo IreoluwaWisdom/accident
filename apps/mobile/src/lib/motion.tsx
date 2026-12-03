@@ -1,0 +1,173 @@
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { AccessibilityInfo, Animated, Easing } from "react-native";
+import type { StyleProp, ViewStyle } from "react-native";
+import * as Haptics from "expo-haptics";
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion                                                      */
+/* ------------------------------------------------------------------ */
+
+export function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (active) {
+        setReduced(value);
+      }
+    });
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduced,
+    );
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+  return reduced;
+}
+
+/* ------------------------------------------------------------------ */
+/* Haptics (best effort, never blocks input)                           */
+/* ------------------------------------------------------------------ */
+
+function safely(run: () => Promise<void>): void {
+  void run().catch(() => undefined);
+}
+
+export const feedback = {
+  /** A key press or selection. */
+  tap(): void {
+    safely(() => Haptics.selectionAsync());
+  },
+  /** A guess or code was accepted. */
+  confirm(): void {
+    safely(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
+  },
+  /** Victory. */
+  win(): void {
+    safely(() =>
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+    );
+  },
+  /** Gentle nudge: invalid input or a subdued outcome. */
+  warn(): void {
+    safely(() =>
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
+    );
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* Light animation primitives (native driver, 120–300ms)               */
+/* ------------------------------------------------------------------ */
+
+/** Fades and lifts its children in once on mount. */
+export function FadeIn({
+  children,
+  delay = 0,
+  duration = 240,
+  distance = 8,
+  style,
+}: Readonly<{
+  children: ReactNode;
+  delay?: number;
+  duration?: number;
+  distance?: number;
+  style?: StyleProp<ViewStyle>;
+}>) {
+  const reduced = useReducedMotion();
+  const progress = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduced) {
+      progress.setValue(1);
+      return;
+    }
+    Animated.timing(progress, {
+      toValue: 1,
+      delay,
+      duration,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [delay, duration, progress, reduced]);
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: progress,
+          transform: [
+            {
+              translateY: progress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [distance, 0],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Small scale "pop" when `trigger` changes to a truthy value. */
+export function usePop(trigger: unknown, delay = 0): Animated.Value {
+  const reduced = useReducedMotion();
+  const scale = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!trigger || reduced) {
+      scale.setValue(1);
+      return;
+    }
+    scale.setValue(0.82);
+    Animated.sequence([
+      Animated.delay(delay),
+      Animated.spring(scale, {
+        toValue: 1,
+        friction: 5,
+        tension: 220,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [trigger, delay, reduced, scale]);
+  return scale;
+}
+
+/** Horizontal shake that plays each time `active` turns true. */
+export function useShake(active: boolean): Animated.Value {
+  const reduced = useReducedMotion();
+  const offset = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!active || reduced) {
+      return;
+    }
+    Animated.sequence([
+      Animated.timing(offset, {
+        toValue: 8,
+        duration: 50,
+        useNativeDriver: true,
+      }),
+      Animated.timing(offset, {
+        toValue: -8,
+        duration: 80,
+        useNativeDriver: true,
+      }),
+      Animated.timing(offset, {
+        toValue: 5,
+        duration: 70,
+        useNativeDriver: true,
+      }),
+      Animated.timing(offset, {
+        toValue: 0,
+        duration: 50,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [active, offset, reduced]);
+  return offset;
+}

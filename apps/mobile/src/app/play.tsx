@@ -1,6 +1,13 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  BackHandler,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 
 import { GameError, LEVELS } from "@accident/game-core";
 import type { GuessRecord } from "@accident/game-core";
@@ -17,6 +24,7 @@ import {
   SegmentedControl,
   UtilityKey,
 } from "../components/ui";
+import { feedback } from "../lib/motion";
 import { useLocalStore } from "../features/local/local-store-provider";
 import { colors, radius, space, tabular } from "../theme";
 
@@ -29,6 +37,8 @@ export default function PlayScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<BoardView>("you");
+  const { height } = useWindowDimensions();
+  const compact = height < 700;
   const [notesOpen, setNotesOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const data = snapshot.data;
@@ -89,6 +99,7 @@ export default function PlayScreen() {
     setError(null);
     try {
       const nextData = await store.submitGuess(guess);
+      feedback.confirm();
       setGuess("");
       if (nextData.activeMatch?.status !== "playing") {
         router.replace("/results");
@@ -180,13 +191,15 @@ export default function PlayScreen() {
           ]}
         />
       ) : null}
-      <Text style={styles.status} accessibilityLiveRegion="polite">
-        {controlled
-          ? lastBot
-            ? `Computer's last guess: ${lastBot.clue.dead} Dead · ${lastBot.clue.injured} Injured`
-            : "Computer is waiting for your first guess."
-          : "Solve the fixed code before the benchmark."}
-      </Text>
+      {compact ? null : (
+        <Text style={styles.status} accessibilityLiveRegion="polite">
+          {controlled
+            ? lastBot
+              ? `Computer's last guess: ${lastBot.clue.dead} Dead · ${lastBot.clue.injured} Injured`
+              : "Computer is waiting for your first guess."
+            : "Solve the fixed code before the benchmark."}
+        </Text>
+      )}
 
       <GuessBoard
         guesses={view === "you" ? playerGuesses : botGuesses}
@@ -261,6 +274,7 @@ export default function PlayScreen() {
           length={activeLevel.length}
           value={guess}
           label="Current guess"
+          invalid={alreadyGuessed}
         />
         <DigitKeypad
           alphabet={activeLevel.alphabet}

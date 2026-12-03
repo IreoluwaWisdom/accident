@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppState,
   Pressable,
@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { z } from "zod";
@@ -33,6 +34,7 @@ import {
   Tile,
   UtilityKey,
 } from "../../components/ui";
+import { feedback as haptic, FadeIn } from "../../lib/motion";
 import { colors, radius, space, type } from "../../theme";
 import { FriendAuthError } from "./auth";
 import { FriendConfigurationError } from "./config";
@@ -62,6 +64,8 @@ export default function FriendRoomScreen() {
   const [pendingLoaded, setPendingLoaded] = useState(false);
   const [secretDraft, setSecretDraft] = useState("");
   const [guessDraft, setGuessDraft] = useState("");
+  const { height: windowHeight } = useWindowDimensions();
+  const compact = windowHeight < 700;
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [view, setView] = useState<"you" | "rival">("you");
   const [resultView, setResultView] = useState<"you" | "rival">("you");
@@ -211,6 +215,24 @@ export default function FriendRoomScreen() {
     appState === "active" &&
     snapshot !== null;
   const validSecret = Boolean(level && isValidCode(secretDraft, level));
+  const finalStatus = snapshot?.status;
+  const finalOutcome = snapshot?.result?.outcome;
+  const finalWinner = snapshot?.result?.winnerSlot;
+  const ownSlot = snapshot?.self.slot;
+  const previousStatus = useRef(finalStatus);
+  useEffect(() => {
+    const was = previousStatus.current;
+    previousStatus.current = finalStatus;
+    // Only when a live match just ended, not when reopening a finished room.
+    if (was !== "playing" || finalStatus !== "completed") {
+      return;
+    }
+    if (finalOutcome === "draw" || finalWinner === ownSlot) {
+      haptic.win();
+    } else {
+      haptic.warn();
+    }
+  }, [finalStatus, finalOutcome, finalWinner, ownSlot]);
   const resolvedHistory = useMemo(() => {
     if (!snapshot) {
       return { own: [], opponent: [] } as const;
@@ -282,7 +304,10 @@ export default function FriendRoomScreen() {
     }
     void runMutation(
       () => getFriendRoomApi().lockSecret(activeRoomId, secretDraft),
-      () => setSecretDraft(""),
+      () => {
+        haptic.confirm();
+        setSecretDraft("");
+      },
     );
   }
 
@@ -304,7 +329,10 @@ export default function FriendRoomScreen() {
           guessDraft,
           snapshot.round,
         ),
-      () => setGuessDraft(""),
+      () => {
+        haptic.confirm();
+        setGuessDraft("");
+      },
     );
   }
 
@@ -544,7 +572,7 @@ export default function FriendRoomScreen() {
       <ScreenShell>
         <AppHeader onBack={() => router.replace("/")} backLabel="Home" />
         {banner}
-        <View style={styles.top}>
+        <FadeIn style={styles.top} duration={280} distance={12}>
           <Text
             accessibilityRole="header"
             style={[styles.headline, { color: outcome.color }]}
@@ -558,7 +586,7 @@ export default function FriendRoomScreen() {
               {snapshot.resolvedRounds.length === 1 ? "round" : "rounds"}
             </Text>
           ) : null}
-        </View>
+        </FadeIn>
         {secrets ? (
           <View style={styles.secrets}>
             {secrets.map(([label, code]) => (
@@ -570,7 +598,12 @@ export default function FriendRoomScreen() {
                   style={styles.tileRow}
                 >
                   {[...code].map((symbol, index) => (
-                    <Tile key={index} symbol={symbol} size={40} />
+                    <Tile
+                      key={index}
+                      symbol={symbol}
+                      size={40}
+                      delay={300 + index * 70}
+                    />
                   ))}
                 </View>
               </View>
@@ -635,11 +668,13 @@ export default function FriendRoomScreen() {
             ["rival", "Friend", "Friend's guesses"],
           ]}
         />
-        <Text style={styles.status} accessibilityLiveRegion="polite">
-          {lastOpponent
-            ? `Friend's last result: ${lastOpponent.clue.dead} Dead · ${lastOpponent.clue.injured} Injured`
-            : "Both guesses are revealed together."}
-        </Text>
+        {compact ? null : (
+          <Text style={styles.status} accessibilityLiveRegion="polite">
+            {lastOpponent
+              ? `Friend's last result: ${lastOpponent.clue.dead} Dead · ${lastOpponent.clue.injured} Injured`
+              : "Both guesses are revealed together."}
+          </Text>
+        )}
         <GuessBoard
           guesses={
             view === "you" ? resolvedHistory.own : resolvedHistory.opponent
@@ -688,6 +723,7 @@ export default function FriendRoomScreen() {
                 length={level.length}
                 value={guessDraft}
                 label="Current guess"
+                invalid={repeatedGuess}
               />
               <DigitKeypad
                 alphabet={level.alphabet}

@@ -13,6 +13,7 @@ import {
   TextAction,
   Tile,
 } from "../components/ui";
+import { feedback, FadeIn } from "../lib/motion";
 import { colors, space, type } from "../theme";
 import { useLocalStore } from "../features/local/local-store-provider";
 
@@ -31,6 +32,20 @@ export default function ResultsScreen() {
       router.replace(match ? "/play" : "/difficulty");
     }
   }, [match, router]);
+
+  // Celebrate only a result that just happened, not when revisiting it.
+  const finishedAt = match?.finishedAt ?? null;
+  const status = match?.status;
+  useEffect(() => {
+    if (finishedAt === null || Date.now() - finishedAt > 15_000) {
+      return;
+    }
+    if (status === "won" || status === "draw") {
+      feedback.win();
+    } else if (status === "lost") {
+      feedback.warn();
+    }
+  }, [finishedAt, status]);
 
   if (!match || !level || match.status === "playing") {
     return null;
@@ -139,7 +154,7 @@ export default function ResultsScreen() {
 
   return (
     <ScreenShell>
-      <View style={styles.top}>
+      <FadeIn style={styles.top} duration={280} distance={12}>
         <Text
           accessibilityRole="header"
           style={[styles.headline, { color: tone }]}
@@ -151,7 +166,7 @@ export default function ResultsScreen() {
           {resultLevel.label} · {attempts} {attempts === 1 ? "round" : "rounds"}{" "}
           · target {resultLevel.soloPar}
         </Text>
-      </View>
+      </FadeIn>
 
       {secrets ? (
         <View style={styles.secrets}>
@@ -164,7 +179,12 @@ export default function ResultsScreen() {
                 style={styles.secretTiles}
               >
                 {[...code].map((symbol, index) => (
-                  <Tile key={index} symbol={symbol} size={40} />
+                  <Tile
+                    key={index}
+                    symbol={symbol}
+                    size={40}
+                    delay={300 + index * 70}
+                  />
                 ))}
               </View>
             </View>

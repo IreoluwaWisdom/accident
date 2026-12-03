@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { scoreGuess } from "@accident/game-core";
@@ -17,6 +17,7 @@ import {
   Tile,
   UtilityKey,
 } from "../components/ui";
+import { feedback } from "../lib/motion";
 import { useLocalStore } from "../features/local/local-store-provider";
 import { colors, space, type } from "../theme";
 
@@ -71,6 +72,13 @@ export default function TutorialScreen() {
 
   const repeated = tries.some((record) => record.code === guess);
   const solved = tries.some((record) => record.code === practiceSecret);
+  const celebrated = useRef(false);
+  useEffect(() => {
+    if (solved && !celebrated.current) {
+      celebrated.current = true;
+      feedback.win();
+    }
+  }, [solved]);
 
   function submitPractice(): void {
     if (guess.length !== tutorialRules.length || repeated) {
@@ -191,6 +199,7 @@ export default function TutorialScreen() {
             length={tutorialRules.length}
             value={guess}
             label="Practice guess"
+            invalid={repeated}
           />
           <DigitKeypad
             alphabet={tutorialRules.alphabet}
