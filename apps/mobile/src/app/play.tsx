@@ -17,6 +17,7 @@ import {
   ConfirmSheet,
   GuessBoard,
   IconButton,
+  OwnCode,
   PrimaryButton,
   RivalStrip,
   ScreenShell,
@@ -40,6 +41,7 @@ export default function PlayScreen() {
   const { height } = useWindowDimensions();
   const compact = height < 700;
   const [notesOpen, setNotesOpen] = useState(false);
+  const [codeVisible, setCodeVisible] = useState(true);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const data = snapshot.data;
   const match = data?.activeMatch;
@@ -240,17 +242,28 @@ export default function PlayScreen() {
       />
 
       <View style={styles.dock}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: notesOpen }}
-          accessibilityLabel="Notes"
-          onPress={() => setNotesOpen((open) => !open)}
-          style={styles.notesToggle}
-        >
-          <Text style={styles.notesToggleText}>
-            Notes {notesOpen ? "▾" : "▸"}
-          </Text>
-        </Pressable>
+        <View style={styles.dockTop}>
+          {match.mode === "controlled" ? (
+            <OwnCode
+              code={match.humanSecret}
+              visible={codeVisible}
+              onToggle={() => setCodeVisible((value) => !value)}
+            />
+          ) : (
+            <View />
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: notesOpen }}
+            accessibilityLabel="Notes"
+            onPress={() => setNotesOpen((open) => !open)}
+            style={styles.notesToggle}
+          >
+            <Text style={styles.notesToggleText}>
+              Notes {notesOpen ? "▾" : "▸"}
+            </Text>
+          </Pressable>
+        </View>
         {notesOpen ? (
           <View style={styles.notes}>
             {[...activeLevel.alphabet].map((symbol) => {
@@ -338,8 +351,14 @@ export default function PlayScreen() {
 const styles = StyleSheet.create({
   headerRight: { flexDirection: "row" },
   dock: { gap: space.sm, paddingBottom: space.sm },
+  dockTop: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
   notesToggle: {
     alignItems: "center",
+    paddingHorizontal: space.sm,
     justifyContent: "center",
     minHeight: 48,
   },

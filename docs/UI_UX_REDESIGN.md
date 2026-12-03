@@ -56,3 +56,6 @@ Spec: `Accident_UI_UX_Design_Brief.md`. Game rules, solver, store and API are un
 - Friend flow has only been type-checked and exported, not run against staging or on two devices.
 - Visual check at 320/360/390/440dp on a real device, large-font check, screenshots.
 - Friend flow: staging migration and two-device acceptance still pending.
+
+### Own code in view
+A shared `OwnCode` (ui.tsx) shows the player secret as mini tiles during play (solo dock top row beside Notes; friend arena dock). Visible by default, tap to hide.

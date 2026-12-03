@@ -22,6 +22,7 @@ import {
   ConnectionBanner,
   GuessBoard,
   IconButton,
+  OwnCode,
   PrimaryButton,
   ReadyPills,
   RivalStrip,
@@ -70,6 +71,7 @@ export default function FriendRoomScreen() {
   const [view, setView] = useState<"you" | "rival">("you");
   const [resultView, setResultView] = useState<"you" | "rival">("you");
   const [showOwnSecret, setShowOwnSecret] = useState(false);
+  const [codeVisible, setCodeVisible] = useState(true);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -749,22 +751,11 @@ export default function FriendRoomScreen() {
         />
         <View style={styles.dock}>
           {snapshot.ownSecret ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                showOwnSecret ? "Hide your secret" : "Show your secret"
-              }
-              onPress={() => setShowOwnSecret((value) => !value)}
-              style={styles.secretLine}
-            >
-              <Text style={styles.secretLineText}>
-                Your secret:{" "}
-                {showOwnSecret
-                  ? snapshot.ownSecret
-                  : "•".repeat(snapshot.ownSecret.length)}{" "}
-                · {showOwnSecret ? "Hide" : "Show"}
-              </Text>
-            </Pressable>
+            <OwnCode
+              code={snapshot.ownSecret}
+              visible={codeVisible}
+              onToggle={() => setCodeVisible((value) => !value)}
+            />
           ) : null}
           {feedback}
           {submitted ? (
@@ -1088,8 +1079,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   dock: { gap: space.sm, paddingBottom: space.sm },
-  secretLine: { alignItems: "center", justifyContent: "center", minHeight: 48 },
-  secretLineText: { color: colors.mutedText, fontSize: 14, fontWeight: "600" },
   waitingCard: {
     alignItems: "center",
     backgroundColor: colors.surface,

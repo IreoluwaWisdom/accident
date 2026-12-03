@@ -697,6 +697,35 @@ export function RivalStrip({
 /* ------------------------------------------------------------------ */
 
 /** Aggregate clue only. Shape + label + colour; never per-symbol colouring. */
+/** Your own secret, kept in view while you play. Tap to hide or show. */
+export function OwnCode({
+  code,
+  visible,
+  onToggle,
+}: Readonly<{ code: string; visible: boolean; onToggle(): void }>) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        visible
+          ? `Your code is ${[...code].join(" ")}. Tap to hide.`
+          : "Your code is hidden. Tap to show."
+      }
+      onPress={onToggle}
+      style={styles.ownCode}
+    >
+      <Text style={styles.ownCodeLabel}>Your code</Text>
+      {[...code].map((symbol, index) => (
+        <View key={index} style={styles.ownCodeTile}>
+          <Text maxFontSizeMultiplier={1.2} style={styles.ownCodeGlyph}>
+            {visible ? symbol : "•"}
+          </Text>
+        </View>
+      ))}
+    </Pressable>
+  );
+}
+
 export function ClueBadge({
   kind,
   count,
@@ -824,6 +853,29 @@ export function GuessBoard({
 }
 
 const styles = StyleSheet.create({
+  ownCode: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 4,
+    minHeight: 48,
+  },
+  ownCodeLabel: {
+    color: colors.mutedText,
+    fontSize: 13,
+    fontWeight: "600",
+    marginRight: space.xs,
+  },
+  ownCodeTile: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: 6,
+    borderWidth: 1,
+    height: 26,
+    justifyContent: "center",
+    width: 26,
+  },
+  ownCodeGlyph: { color: colors.ink, fontSize: 14, fontWeight: "800" },
   buttonLoading: { alignItems: "center", height: 26, justifyContent: "center" },
   pillRow: { alignItems: "center", flexDirection: "row", gap: 6 },
   track: { flexDirection: "row", gap: 3, height: 6 },
