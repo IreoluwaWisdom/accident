@@ -1,7 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Alert,
   AppState,
   Pressable,
   Share,
@@ -18,6 +17,7 @@ import type { RoomSnapshot } from "@accident/contracts";
 
 import {
   AppHeader,
+  ConfirmSheet,
   ConnectionBanner,
   CodeSlots,
   DigitKeypad,
@@ -62,6 +62,7 @@ export default function FriendRoomScreen() {
   const [pendingLoaded, setPendingLoaded] = useState(false);
   const [secretDraft, setSecretDraft] = useState("");
   const [guessDraft, setGuessDraft] = useState("");
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const [view, setView] = useState<"you" | "rival">("you");
   const [resultView, setResultView] = useState<"you" | "rival">("you");
   const [showOwnSecret, setShowOwnSecret] = useState(false);
@@ -153,6 +154,7 @@ export default function FriendRoomScreen() {
     const pollingRoomId = activeRoomId;
     let disposed = false;
     let delayMs = 2_000;
+    let failures = 0;
     let timer: ReturnType<typeof setTimeout>;
     let controller: AbortController | null = null;
 
@@ -170,13 +172,17 @@ export default function FriendRoomScreen() {
         setSnapshot((current) =>
           current ? chooseLatestSnapshot(current, nextSnapshot) : nextSnapshot,
         );
+        failures = 0;
         setConnectionNotice(null);
         delayMs = 2_000;
       } catch (pollError) {
         if (disposed || pollController.signal.aborted) {
           return;
         }
-        setConnectionNotice(errorMessage(pollError));
+        failures += 1;
+        if (failures >= 2) {
+          setConnectionNotice(errorMessage(pollError));
+        }
         delayMs = Math.min(delayMs * 2, 15_000);
       }
       if (!disposed) {
@@ -314,25 +320,17 @@ export default function FriendRoomScreen() {
   }
 
   function confirmLeave(): void {
-    if (!snapshot || !activeRoomId) {
+    if (snapshot && activeRoomId) {
+      setLeaveOpen(true);
+    }
+  }
+
+  function leaveRoom(): void {
+    setLeaveOpen(false);
+    if (!activeRoomId) {
       return;
     }
-    const resigning = snapshot.status === "playing";
-    Alert.alert(
-      resigning ? "Resign this match?" : "Cancel this room?",
-      resigning
-        ? "Your opponent will win by resignation. Secrets will not be revealed."
-        : "This room will be cancelled and its secrets will be deleted.",
-      [
-        { text: "Keep playing", style: "cancel" },
-        {
-          text: resigning ? "Resign" : "Cancel room",
-          style: "destructive",
-          onPress: () =>
-            void runMutation(() => getFriendRoomApi().leaveRoom(activeRoomId)),
-        },
-      ],
-    );
+    void runMutation(() => getFriendRoomApi().leaveRoom(activeRoomId));
   }
 
   function startRematch(): void {
@@ -475,8 +473,6 @@ export default function FriendRoomScreen() {
     <ConnectionBanner message="Reconnecting… your game is safe." />
   ) : !loading && !pendingLoaded && !error ? (
     <ConnectionBanner message="Actions are paused until secure retry state is available." />
-  ) : loading ? (
-    <ConnectionBanner message="Refreshing room…" />
   ) : null;
 
   const feedback = (
@@ -500,6 +496,24 @@ export default function FriendRoomScreen() {
       label={playing ? "Resign match" : "Cancel room"}
       onPress={confirmLeave}
       disabled={!canMutate}
+    />
+  );
+
+  const resigning = playing;
+  const leaveSheet = (
+    <ConfirmSheet
+      visible={leaveOpen}
+      title={resigning ? "Resign this match?" : "Cancel this room?"}
+      message={
+        resigning
+          ? "Your opponent will win by resignation. Secrets will not be revealed."
+          : "This room will be cancelled and its secrets will be deleted."
+      }
+      confirmLabel={resigning ? "Resign" : "Cancel room"}
+      cancelLabel="Keep playing"
+      destructive
+      onConfirm={leaveRoom}
+      onCancel={() => setLeaveOpen(false)}
     />
   );
 
@@ -605,6 +619,7 @@ export default function FriendRoomScreen() {
     const submitted = snapshot.self.submittedThisRound;
     return (
       <ScreenShell scroll={false}>
+        {leaveSheet}
         <AppHeader
           title={`${levelName(level.id)} · Round ${snapshot.round}/${snapshot.maxRounds}`}
           onBack={() => router.replace("/")}
@@ -716,6 +731,7 @@ export default function FriendRoomScreen() {
   if (secretEntry) {
     return (
       <ScreenShell>
+        {leaveSheet}
         <AppHeader
           title={levelName(level.id)}
           onBack={() => router.replace("/")}
@@ -775,6 +791,7 @@ export default function FriendRoomScreen() {
   /* ---------------- Lobby: waiting / locked ---------------- */
   return (
     <ScreenShell>
+      {leaveSheet}
       <AppHeader
         title={levelName(level.id)}
         onBack={() => router.replace("/")}

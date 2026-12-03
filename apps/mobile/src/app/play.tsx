@@ -1,19 +1,13 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  BackHandler,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { BackHandler, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { GameError, LEVELS } from "@accident/game-core";
 import type { GuessRecord } from "@accident/game-core";
 
 import {
   AppHeader,
+  ConfirmSheet,
   CodeSlots,
   DigitKeypad,
   GuessBoard,
@@ -36,6 +30,7 @@ export default function PlayScreen() {
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<BoardView>("you");
   const [notesOpen, setNotesOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const data = snapshot.data;
   const match = data?.activeMatch;
   const level = match
@@ -122,28 +117,20 @@ export default function PlayScreen() {
   }
 
   function confirmQuit(): void {
-    Alert.alert(
-      "Leave this match?",
-      "It will be marked abandoned and won't count as a win or loss. To pause instead, use the back arrow.",
-      [
-        { text: "Keep playing", style: "cancel" },
-        {
-          text: "Leave match",
-          style: "destructive",
-          onPress: () => {
-            setSubmitting(true);
-            store
-              .abandonMatch()
-              .then(() => router.replace("/results"))
-              .catch((quitError: unknown) => {
-                console.error("Unable to abandon solo match", quitError);
-                setError("The match could not be saved as abandoned.");
-              })
-              .finally(() => setSubmitting(false));
-          },
-        },
-      ],
-    );
+    setLeaveOpen(true);
+  }
+
+  function leaveMatch(): void {
+    setLeaveOpen(false);
+    setSubmitting(true);
+    store
+      .abandonMatch()
+      .then(() => router.replace("/results"))
+      .catch((quitError: unknown) => {
+        console.error("Unable to abandon solo match", quitError);
+        setError("The match could not be saved as abandoned.");
+      })
+      .finally(() => setSubmitting(false));
   }
 
   const roundLabel = `${controlled ? "Round" : "Attempt"} ${
@@ -152,6 +139,16 @@ export default function PlayScreen() {
 
   return (
     <ScreenShell scroll={false}>
+      <ConfirmSheet
+        visible={leaveOpen}
+        title="Leave this match?"
+        message="It will be marked abandoned and won't count as a win or loss. To pause instead, use the back arrow."
+        confirmLabel="Leave match"
+        cancelLabel="Keep playing"
+        destructive
+        onConfirm={leaveMatch}
+        onCancel={() => setLeaveOpen(false)}
+      />
       <AppHeader
         title={`${activeLevel.label} · ${roundLabel}`}
         backLabel="Pause and go home"

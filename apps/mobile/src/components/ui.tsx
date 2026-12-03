@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import type { ReactNode } from "react";
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -476,6 +477,73 @@ export function SegmentedControl<T extends string>({
   );
 }
 
+/** App-styled confirmation sheet. Replaces the native OS alert. */
+export function ConfirmSheet({
+  visible,
+  title,
+  message,
+  confirmLabel,
+  cancelLabel = "Cancel",
+  destructive = false,
+  onConfirm,
+  onCancel,
+}: Readonly<{
+  visible: boolean;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  destructive?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}>) {
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onCancel}
+    >
+      <View style={styles.scrim}>
+        <Pressable
+          accessibilityLabel={cancelLabel}
+          accessibilityRole="button"
+          onPress={onCancel}
+          style={StyleSheet.absoluteFill}
+        />
+        <SafeAreaView edges={["bottom"]} style={styles.sheetSafe}>
+          <View accessibilityViewIsModal style={styles.sheet}>
+            <Text accessibilityRole="header" style={styles.sheetTitle}>
+              {title}
+            </Text>
+            <Text style={styles.sheetMessage}>{message}</Text>
+            <View style={styles.sheetActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={confirmLabel}
+                onPress={onConfirm}
+                style={({ pressed }) => [
+                  styles.button,
+                  {
+                    backgroundColor: destructive ? colors.exactFg : colors.ink,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.buttonTitle, { color: colors.onInk }]}>
+                  {confirmLabel}
+                </Text>
+              </Pressable>
+              <SecondaryButton title={cancelLabel} onPress={onCancel} />
+            </View>
+          </View>
+        </SafeAreaView>
+      </View>
+    </Modal>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Friend-mode pieces                                                  */
 /* ------------------------------------------------------------------ */
@@ -692,6 +760,27 @@ export function GuessBoard({
 }
 
 const styles = StyleSheet.create({
+  scrim: {
+    backgroundColor: "rgba(32, 40, 32, 0.45)",
+    flex: 1,
+    justifyContent: "flex-end",
+  },
+  sheetSafe: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+  },
+  sheet: {
+    gap: space.md,
+    padding: space.xl,
+  },
+  sheetTitle: { color: colors.ink, fontSize: 22, fontWeight: "800" },
+  sheetMessage: {
+    color: colors.mutedText,
+    fontSize: type.body,
+    lineHeight: 23,
+  },
+  sheetActions: { gap: space.sm, marginTop: space.sm },
   banner: {
     alignItems: "center",
     backgroundColor: colors.warningBg,

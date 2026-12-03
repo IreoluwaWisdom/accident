@@ -1,15 +1,23 @@
 import { useRouter } from "expo-router";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 
 import { LEVELS } from "@accident/game-core";
 
-import { AppHeader, ScreenShell, TextAction } from "../components/ui";
+import {
+  AppHeader,
+  ConfirmSheet,
+  ScreenShell,
+  TextAction,
+} from "../components/ui";
 import { useLocalStore } from "../features/local/local-store-provider";
 import { colors, radius, space, type } from "../theme";
 
 export default function StatsScreen() {
   const router = useRouter();
   const { snapshot, store } = useLocalStore();
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
   const data = snapshot.data;
   if (!data) {
     return null;
@@ -25,31 +33,28 @@ export default function StatsScreen() {
     { gamesPlayed: 0, wins: 0, draws: 0, losses: 0 },
   );
 
-  function confirmReset(): void {
-    Alert.alert(
-      "Reset records?",
-      "This clears match totals and best attempts. Unlocked levels stay. This cannot be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Reset records",
-          style: "destructive",
-          onPress: () => {
-            store.resetStats().catch((error: unknown) => {
-              console.error("Unable to reset Accident statistics", error);
-              Alert.alert(
-                "Could not reset",
-                "Records could not be saved. Your existing progress is unchanged.",
-              );
-            });
-          },
-        },
-      ],
-    );
+  function resetRecords(): void {
+    setResetOpen(false);
+    setResetError(null);
+    store.resetStats().catch((error: unknown) => {
+      console.error("Unable to reset Accident statistics", error);
+      setResetError(
+        "Records could not be saved. Your existing progress is unchanged.",
+      );
+    });
   }
 
   return (
     <ScreenShell>
+      <ConfirmSheet
+        visible={resetOpen}
+        title="Reset records?"
+        message="This clears match totals and best attempts. Unlocked levels stay. This cannot be undone."
+        confirmLabel="Reset records"
+        destructive
+        onConfirm={resetRecords}
+        onCancel={() => setResetOpen(false)}
+      />
       <AppHeader
         onBack={() =>
           router.canGoBack() ? router.back() : router.replace("/")
@@ -126,12 +131,23 @@ export default function StatsScreen() {
         )}
       </View>
 
-      <TextAction title="Reset records" onPress={confirmReset} />
+      {resetError ? (
+        <Text accessibilityRole="alert" style={styles.resetError}>
+          {resetError}
+        </Text>
+      ) : null}
+      <TextAction title="Reset records" onPress={() => setResetOpen(true)} />
     </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
+  resetError: {
+    color: colors.exactFg,
+    fontSize: 14,
+    fontWeight: "700",
+    textAlign: "center",
+  },
   heading: {
     color: colors.ink,
     fontSize: type.heading,
