@@ -477,6 +477,110 @@ export function SegmentedControl<T extends string>({
 }
 
 /* ------------------------------------------------------------------ */
+/* Friend-mode pieces                                                  */
+/* ------------------------------------------------------------------ */
+
+/** Compact, non-blocking status strip (reconnecting, retry, refreshing). */
+export function ConnectionBanner({
+  message,
+  actionLabel,
+  onAction,
+}: Readonly<{
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}>) {
+  return (
+    <View
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      style={styles.banner}
+    >
+      <Text style={styles.bannerText}>{message}</Text>
+      {actionLabel && onAction ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel}
+          onPress={onAction}
+          style={styles.bannerAction}
+        >
+          <Text style={styles.bannerActionText}>{actionLabel}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** The invite code as large tiles, with copy and share actions. */
+export function RoomCodeCard({
+  code,
+  onCopy,
+  onShare,
+}: Readonly<{ code: string; onCopy: () => void; onShare: () => void }>) {
+  const { width } = useWindowDimensions();
+  const gutter = useGutter();
+  const tileSize = Math.min(
+    46,
+    Math.floor(
+      (width - gutter * 2 - 48 - space.sm * (code.length - 1)) / code.length,
+    ),
+  );
+  return (
+    <View style={styles.roomCard}>
+      <Text style={styles.roomCardLabel}>Room code</Text>
+      <View
+        accessible
+        accessibilityLabel={`Room code ${[...code].join(" ")}`}
+        style={styles.roomTiles}
+      >
+        {[...code].map((symbol, index) => (
+          <Tile key={index} symbol={symbol} size={tileSize} />
+        ))}
+      </View>
+      <View style={styles.roomActions}>
+        <View style={{ flex: 1 }}>
+          <SecondaryButton title="Copy" onPress={onCopy} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <PrimaryButton title="Share invite" onPress={onShare} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Two-player readiness indicators. */
+export function ReadyPills({
+  items,
+}: Readonly<{ items: readonly { label: string; ready: boolean }[] }>) {
+  return (
+    <View style={styles.pills}>
+      {items.map((item) => (
+        <View
+          key={item.label}
+          accessible
+          accessibilityLabel={`${item.label}: ${item.ready ? "ready" : "not ready"}`}
+          style={[
+            styles.pill,
+            { backgroundColor: item.ready ? colors.winBg : colors.disabledBg },
+          ]}
+        >
+          <Text
+            style={[
+              styles.pillText,
+              { color: item.ready ? colors.winFg : colors.disabledFg },
+            ]}
+          >
+            {item.ready ? "✓ " : "… "}
+            {item.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Clues and history                                                   */
 /* ------------------------------------------------------------------ */
 
@@ -588,6 +692,47 @@ export function GuessBoard({
 }
 
 const styles = StyleSheet.create({
+  banner: {
+    alignItems: "center",
+    backgroundColor: colors.warningBg,
+    borderRadius: radius.tile,
+    flexDirection: "row",
+    gap: space.md,
+    marginBottom: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+  },
+  bannerText: { color: colors.warningFg, flex: 1, fontSize: 14 },
+  bannerAction: {
+    justifyContent: "center",
+    minHeight: 48,
+    paddingHorizontal: space.sm,
+  },
+  bannerActionText: {
+    color: colors.warningFg,
+    fontSize: 14,
+    fontWeight: "800",
+    textDecorationLine: "underline",
+  },
+  roomCard: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    gap: space.lg,
+    padding: space.xl,
+  },
+  roomCardLabel: { color: colors.mutedText, fontSize: 13, fontWeight: "700" },
+  roomTiles: { flexDirection: "row", gap: space.sm },
+  roomActions: { alignSelf: "stretch", flexDirection: "row", gap: space.sm },
+  pills: { flexDirection: "row", gap: space.sm, justifyContent: "center" },
+  pill: {
+    borderRadius: 999,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+  },
+  pillText: { fontSize: 14, fontWeight: "700" },
   segment: {
     alignSelf: "center",
     backgroundColor: colors.disabledBg,

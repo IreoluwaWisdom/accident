@@ -12,18 +12,28 @@ import {
 import * as Clipboard from "expo-clipboard";
 import { z } from "zod";
 
-import { LEVELS, isValidCode } from "@accident/game-core";
-import type { GuessRecord } from "@accident/game-core";
+import { LEVELS, isSolved, isValidCode } from "@accident/game-core";
+import type { GuessRecord, LevelDefinition } from "@accident/game-core";
 import type { RoomSnapshot } from "@accident/contracts";
 
 import {
-  ActionButton,
-  CodeKeypad,
-  GuessHistory,
-  Page,
-  PageTitle,
-  Panel,
-} from "../../components/game-ui";
+  AppHeader,
+  ConnectionBanner,
+  CodeSlots,
+  DigitKeypad,
+  GuessBoard,
+  IconButton,
+  PrimaryButton,
+  ReadyPills,
+  RoomCodeCard,
+  ScreenShell,
+  SecondaryButton,
+  SegmentedControl,
+  TextAction,
+  Tile,
+  UtilityKey,
+} from "../../components/ui";
+import { colors, radius, space, type } from "../../theme";
 import { FriendAuthError } from "./auth";
 import { FriendConfigurationError } from "./config";
 import {
@@ -52,6 +62,8 @@ export default function FriendRoomScreen() {
   const [pendingLoaded, setPendingLoaded] = useState(false);
   const [secretDraft, setSecretDraft] = useState("");
   const [guessDraft, setGuessDraft] = useState("");
+  const [view, setView] = useState<"you" | "rival">("you");
+  const [resultView, setResultView] = useState<"you" | "rival">("you");
   const [showOwnSecret, setShowOwnSecret] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -362,445 +374,557 @@ export default function FriendRoomScreen() {
     }
   }
 
+  const headerBack = (
+    <AppHeader
+      onBack={() => router.replace("/")}
+      backLabel="Back to home. The room stays open."
+    />
+  );
+
   if (!activeRoomId) {
     return (
-      <Page>
-        <PageTitle title="Friend room unavailable" />
-        <Text accessibilityRole="alert" style={styles.error}>
-          This room link is invalid.
+      <ScreenShell>
+        {headerBack}
+        <Text accessibilityRole="header" style={styles.heading}>
+          Room unavailable
         </Text>
-        <ActionButton
-          title="Back to friend lobby"
+        <Text style={styles.body}>This room link is invalid.</Text>
+        <PrimaryButton
+          title="Back to friend play"
           onPress={() => router.replace("/friends")}
         />
-      </Page>
+      </ScreenShell>
     );
   }
 
   if (loading && !snapshot) {
     return (
-      <Page>
-        <PageTitle title="Reconnecting to friend room…" />
-        <Text style={styles.body}>
-          The server state is being fetched before you can play.
+      <ScreenShell>
+        {headerBack}
+        <Text accessibilityRole="header" style={styles.heading}>
+          Reconnecting…
         </Text>
-      </Page>
+        <Text style={styles.body}>
+          Getting the latest room state before you play.
+        </Text>
+      </ScreenShell>
     );
   }
 
   if (!snapshot || !level) {
     return (
-      <Page>
-        <PageTitle title="Friend room unavailable" />
+      <ScreenShell>
+        {headerBack}
+        <Text accessibilityRole="header" style={styles.heading}>
+          Room unavailable
+        </Text>
         {error ? (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}
           </Text>
         ) : null}
-        <ActionButton
-          title={loading ? "Reconnecting…" : "Retry connection"}
-          onPress={() => void loadRoom()}
-          disabled={loading}
-        />
-        <ActionButton
-          title="Back to friend lobby"
-          onPress={() => router.replace("/friends")}
-          secondary
-        />
-      </Page>
+        <View style={styles.actions}>
+          <PrimaryButton
+            title={loading ? "Reconnecting…" : "Try again"}
+            onPress={() => void loadRoom()}
+            disabled={loading}
+          />
+          <SecondaryButton
+            title="Back to friend play"
+            onPress={() => router.replace("/friends")}
+          />
+        </View>
+      </ScreenShell>
     );
   }
 
   const secretEntry = snapshot.status === "setup" && !snapshot.self.ready;
   const playing = snapshot.status === "playing";
-  const waitingForOpponent =
-    (snapshot.status === "waiting" && snapshot.self.slot === 1) ||
-    (snapshot.status === "setup" &&
-      snapshot.self.ready &&
-      !snapshot.opponent.ready);
   const terminal =
     snapshot.status === "completed" ||
     snapshot.status === "resigned" ||
     snapshot.status === "cancelled" ||
     snapshot.status === "expired";
+  const lobby =
+    snapshot.status === "waiting" ||
+    (snapshot.status === "setup" && snapshot.self.ready);
   const canGuess =
     canMutate &&
     playing &&
     !snapshot.self.submittedThisRound &&
     isValidCode(guessDraft, level) &&
     !repeatedGuess;
-  const title = terminal
-    ? resultTitle(snapshot)
-    : snapshot.status === "waiting"
-      ? "Waiting for a friend"
-      : snapshot.status === "setup"
-        ? "Lock your secret"
-        : `Round ${snapshot.round} of ${snapshot.maxRounds}`;
+  const guessComplete = guessDraft.length === level.length;
+  const secretComplete = secretDraft.length === level.length;
+  const ownSlotReady = snapshot.self.ready;
+  const readyItems = [
+    { label: "You", ready: ownSlotReady },
+    { label: "Friend", ready: snapshot.opponent.ready },
+  ] as const;
+  const joined = snapshot.status !== "waiting";
+  const lastOpponent =
+    resolvedHistory.opponent[resolvedHistory.opponent.length - 1];
 
-  return (
-    <Page>
-      <PageTitle
-        title={title}
-        subtitle={`${level.id === "digits-3" ? "Rookie" : level.id === "digits-4" ? "Challenger" : "Expert"} · ${level.length} distinct digits`}
-      />
+  const banner = pendingAction ? (
+    <ConnectionBanner
+      message="Your last move is still being confirmed."
+      actionLabel={busy ? "Checking…" : "Retry"}
+      onAction={busy || loading || !pendingLoaded ? undefined : retryPending}
+    />
+  ) : connectionNotice ? (
+    <ConnectionBanner message="Reconnecting… your game is safe." />
+  ) : !loading && !pendingLoaded && !error ? (
+    <ConnectionBanner message="Actions are paused until secure retry state is available." />
+  ) : loading ? (
+    <ConnectionBanner message="Refreshing room…" />
+  ) : null;
 
-      {snapshot.status === "waiting" || snapshot.status === "setup" ? (
-        <Panel>
-          <Text style={styles.heading}>Room code</Text>
-          <Text
-            accessibilityLabel={`Room code ${[...snapshot.roomCode].join(" ")}`}
-            style={styles.roomCode}
-          >
-            {snapshot.roomCode}
-          </Text>
-          <Text style={styles.body}>
-            Share this code with your friend. Never use a real PIN or password
-            as a game secret.
-          </Text>
-          <ActionButton
-            title="Copy room code"
-            onPress={() => void copyRoomCode()}
-            secondary
-          />
-          <ActionButton
-            title="Share room code"
-            onPress={() => void shareRoomCode()}
-            secondary
-          />
-        </Panel>
-      ) : null}
-
-      {snapshot.status === "waiting" ? (
-        <Panel>
-          <Text style={styles.heading}>Room created</Text>
-          <Text style={styles.body}>Waiting for your friend to join.</Text>
-        </Panel>
-      ) : null}
-
-      {secretEntry ? (
-        <Panel>
-          <Text style={styles.heading}>Choose your secret</Text>
-          <Text style={styles.body}>
-            Lock one distinct {level.length}-digit code. It cannot be changed
-            once submitted.
-          </Text>
-          <Text
-            accessibilityLabel={`Secret entry: ${[...secretDraft].join(" ") || "empty"}`}
-            style={styles.codeDraft}
-          >
-            {secretDraft.padEnd(level.length, "·")}
-          </Text>
-          <CodeKeypad
-            alphabet={level.alphabet}
-            value={secretDraft}
-            onChange={setSecretDraft}
-            disabled={!canMutate || secretDraft.length >= level.length}
-          />
-          <View style={styles.editRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Remove last secret digit"
-              accessibilityState={{
-                disabled: !canMutate || secretDraft.length === 0,
-              }}
-              disabled={!canMutate || secretDraft.length === 0}
-              onPress={() => setSecretDraft((value) => value.slice(0, -1))}
-              style={styles.editButton}
-            >
-              <Text style={styles.editButtonText}>Backspace</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clear secret"
-              accessibilityState={{
-                disabled: !canMutate || secretDraft.length === 0,
-              }}
-              disabled={!canMutate || secretDraft.length === 0}
-              onPress={() => setSecretDraft("")}
-              style={styles.editButton}
-            >
-              <Text style={styles.editButtonText}>Clear</Text>
-            </Pressable>
-          </View>
-          <ActionButton
-            title={busy ? "Locking secret…" : "Lock secret"}
-            onPress={lockSecret}
-            disabled={!canMutate || !validSecret}
-          />
-        </Panel>
-      ) : null}
-
-      {snapshot.status === "setup" && snapshot.self.ready ? (
-        <Panel>
-          <Text style={styles.heading}>Secret locked</Text>
-          <Text style={styles.body}>
-            {snapshot.opponent.ready
-              ? "Both secrets are locked. The match is starting."
-              : "Waiting for your friend to lock their secret."}
-          </Text>
-          <OwnSecret
-            snapshot={snapshot}
-            show={showOwnSecret}
-            onToggle={() => setShowOwnSecret((value) => !value)}
-          />
-        </Panel>
-      ) : null}
-
-      {playing ? (
-        <>
-          <Panel>
-            <Text style={styles.heading}>
-              {snapshot.self.submittedThisRound
-                ? "Guess submitted"
-                : "Your turn"}
-            </Text>
-            <Text style={styles.body}>
-              {snapshot.self.submittedThisRound
-                ? "Your guess is in. Waiting for your opponent; results appear only when both guesses are submitted."
-                : "Submit one guess. Your clue and your opponent's clue will appear together after both guesses are in."}
-            </Text>
-            {snapshot.self.submittedThisRound ? (
-              <Text style={styles.waitingText}>
-                {snapshot.opponent.submittedThisRound
-                  ? "Resolving the round…"
-                  : "Waiting for your opponent…"}
-              </Text>
-            ) : (
-              <>
-                <Text
-                  accessibilityLabel={`Current guess: ${[...guessDraft].join(" ") || "empty"}`}
-                  style={styles.codeDraft}
-                >
-                  {guessDraft.padEnd(level.length, "·")}
-                </Text>
-                <CodeKeypad
-                  alphabet={level.alphabet}
-                  value={guessDraft}
-                  onChange={setGuessDraft}
-                  disabled={!canMutate || guessDraft.length >= level.length}
-                />
-                <View style={styles.editRow}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Remove last guess digit"
-                    accessibilityState={{
-                      disabled: !canMutate || guessDraft.length === 0,
-                    }}
-                    disabled={!canMutate || guessDraft.length === 0}
-                    onPress={() => setGuessDraft((value) => value.slice(0, -1))}
-                    style={styles.editButton}
-                  >
-                    <Text style={styles.editButtonText}>Backspace</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Clear guess"
-                    accessibilityState={{
-                      disabled: !canMutate || guessDraft.length === 0,
-                    }}
-                    disabled={!canMutate || guessDraft.length === 0}
-                    onPress={() => setGuessDraft("")}
-                    style={styles.editButton}
-                  >
-                    <Text style={styles.editButtonText}>Clear</Text>
-                  </Pressable>
-                </View>
-                {repeatedGuess ? (
-                  <Text accessibilityRole="alert" style={styles.error}>
-                    You already used that code.
-                  </Text>
-                ) : null}
-                <ActionButton
-                  title={busy ? "Submitting guess…" : "Submit guess"}
-                  onPress={submitGuess}
-                  disabled={!canGuess}
-                />
-              </>
-            )}
-          </Panel>
-          <OwnSecret
-            snapshot={snapshot}
-            show={showOwnSecret}
-            onToggle={() => setShowOwnSecret((value) => !value)}
-          />
-        </>
-      ) : null}
-
-      {snapshot.resolvedRounds.length > 0 ? (
-        <>
-          <Panel>
-            <Text style={styles.heading}>Your resolved guesses</Text>
-            <GuessHistory guesses={resolvedHistory.own} />
-          </Panel>
-          <Panel>
-            <Text style={styles.heading}>Opponent's resolved guesses</Text>
-            <GuessHistory guesses={resolvedHistory.opponent} />
-          </Panel>
-        </>
-      ) : null}
-
-      {terminal ? (
-        <>
-          <Panel>
-            <Text style={styles.heading}>{resultTitle(snapshot)}</Text>
-            <Text style={styles.body}>{resultDescription(snapshot)}</Text>
-            {snapshot.result?.outcome === "win" ||
-            snapshot.result?.outcome === "draw" ? (
-              <Text style={styles.body}>
-                {snapshot.resolvedRounds.length}{" "}
-                {snapshot.resolvedRounds.length === 1 ? "round" : "rounds"}{" "}
-                resolved.
-              </Text>
-            ) : null}
-            {snapshot.revealedSecrets ? (
-              <>
-                <Text style={styles.body}>
-                  Player one’s secret: {snapshot.revealedSecrets.playerOne}
-                </Text>
-                <Text style={styles.body}>
-                  Player two’s secret: {snapshot.revealedSecrets.playerTwo}
-                </Text>
-              </>
-            ) : null}
-          </Panel>
-          {snapshot.status === "completed" || snapshot.status === "resigned" ? (
-            <ActionButton
-              title={busy ? "Creating rematch…" : "Start rematch"}
-              onPress={startRematch}
-              disabled={!canMutate}
-            />
-          ) : null}
-        </>
-      ) : null}
-
-      {pendingAction ? (
-        <Panel>
-          <Text style={styles.heading}>A move is awaiting confirmation</Text>
-          <Text style={styles.body}>
-            Retry the same request ID to safely recover the authoritative room
-            state.
-          </Text>
-          <ActionButton
-            title={busy ? "Checking request…" : "Retry pending action"}
-            onPress={retryPending}
-            disabled={busy || loading || !pendingLoaded}
-          />
-        </Panel>
-      ) : null}
-
-      {waitingForOpponent && !pendingAction ? (
-        <Text style={styles.waitingText}>
-          This room updates automatically when your friend joins or locks a
-          secret.
-        </Text>
-      ) : null}
-
-      {connectionNotice ? (
-        <Text accessibilityRole="alert" style={styles.notice}>
-          {connectionNotice} Reconnecting automatically while the app is open.
-        </Text>
-      ) : null}
+  const feedback = (
+    <>
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
         </Text>
       ) : null}
-      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
-      {loading && snapshot ? (
-        <Text style={styles.notice}>Refreshing room state…</Text>
-      ) : null}
-      {!loading && snapshot && !pendingLoaded && !error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          Room actions are paused until secure retry state is available.
+      {notice ? (
+        <Text accessibilityLiveRegion="polite" style={styles.notice}>
+          {notice}
         </Text>
       ) : null}
-      {snapshot && !terminal ? (
-        <ActionButton
-          title={busy ? "Saving…" : "Leave room"}
-          onPress={confirmLeave}
-          disabled={!canMutate}
-          secondary
+    </>
+  );
+
+  const leaveButton = (
+    <IconButton
+      glyph="✕"
+      label={playing ? "Resign match" : "Cancel room"}
+      onPress={confirmLeave}
+      disabled={!canMutate}
+    />
+  );
+
+  /* ---------------- Terminal: result ---------------- */
+  if (terminal) {
+    const outcome = resultOutcome(snapshot, level);
+    const secrets = snapshot.revealedSecrets
+      ? ([
+          [
+            "Your secret",
+            snapshot.self.slot === 1
+              ? snapshot.revealedSecrets.playerOne
+              : snapshot.revealedSecrets.playerTwo,
+          ],
+          [
+            "Friend's secret",
+            snapshot.self.slot === 1
+              ? snapshot.revealedSecrets.playerTwo
+              : snapshot.revealedSecrets.playerOne,
+          ],
+        ] as const)
+      : null;
+    const rematchable =
+      snapshot.status === "completed" || snapshot.status === "resigned";
+    const shown =
+      resultView === "you" ? resolvedHistory.own : resolvedHistory.opponent;
+    return (
+      <ScreenShell>
+        <AppHeader onBack={() => router.replace("/")} backLabel="Home" />
+        {banner}
+        <View style={styles.top}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.headline, { color: outcome.color }]}
+          >
+            {outcome.title}
+          </Text>
+          <Text style={styles.body}>{outcome.detail}</Text>
+          {snapshot.resolvedRounds.length > 0 ? (
+            <Text style={styles.meta}>
+              {snapshot.resolvedRounds.length}{" "}
+              {snapshot.resolvedRounds.length === 1 ? "round" : "rounds"}
+            </Text>
+          ) : null}
+        </View>
+        {secrets ? (
+          <View style={styles.secrets}>
+            {secrets.map(([label, code]) => (
+              <View key={label} style={styles.secret}>
+                <Text style={styles.metaSmall}>{label}</Text>
+                <View
+                  accessible
+                  accessibilityLabel={`${label}: ${[...code].join(" ")}`}
+                  style={styles.tileRow}
+                >
+                  {[...code].map((symbol, index) => (
+                    <Tile key={index} symbol={symbol} size={40} />
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {snapshot.resolvedRounds.length > 0 ? (
+          <>
+            <SegmentedControl
+              value={resultView}
+              onChange={setResultView}
+              options={[
+                ["you", "You", "Your guesses"],
+                ["rival", "Friend", "Friend's guesses"],
+              ]}
+            />
+            <View style={styles.resultBoard}>
+              <GuessBoard guesses={shown} showLegend={false} />
+            </View>
+          </>
+        ) : null}
+        {feedback}
+        <View style={styles.actions}>
+          {rematchable ? (
+            <PrimaryButton
+              title={busy ? "Creating rematch…" : "Rematch"}
+              subtitle="Opens a new room to invite your friend again"
+              onPress={startRematch}
+              disabled={!canMutate}
+            />
+          ) : null}
+          <View style={styles.links}>
+            <TextAction title="Home" onPress={() => router.replace("/")} />
+            <TextAction
+              title="Friend play"
+              onPress={() => router.replace("/friends")}
+            />
+          </View>
+        </View>
+      </ScreenShell>
+    );
+  }
+
+  /* ---------------- Playing: arena ---------------- */
+  if (playing) {
+    const submitted = snapshot.self.submittedThisRound;
+    return (
+      <ScreenShell scroll={false}>
+        <AppHeader
+          title={`${levelName(level.id)} · Round ${snapshot.round}/${snapshot.maxRounds}`}
+          onBack={() => router.replace("/")}
+          backLabel="Back to home. The match stays open."
+          right={leaveButton}
         />
-      ) : null}
-      <ActionButton
-        title="Back to friend lobby"
-        onPress={() => router.replace("/friends")}
-        secondary
-      />
-    </Page>
-  );
-}
-
-function OwnSecret({
-  snapshot,
-  show,
-  onToggle,
-}: Readonly<{
-  snapshot: RoomSnapshot;
-  show: boolean;
-  onToggle: () => void;
-}>) {
-  if (!snapshot.ownSecret) {
-    return null;
-  }
-  return (
-    <Panel>
-      <Text style={styles.heading}>Your secret</Text>
-      <Text style={styles.codeDraft}>
-        {show ? snapshot.ownSecret : "•".repeat(snapshot.ownSecret.length)}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={show ? "Hide your secret" : "Show your secret"}
-        onPress={onToggle}
-        style={styles.secretToggle}
-      >
-        <Text style={styles.editButtonText}>
-          {show ? "Hide secret" : "Show secret"}
+        {banner}
+        <SegmentedControl
+          value={view}
+          onChange={setView}
+          options={[
+            ["you", "You", "Your guesses"],
+            ["rival", "Friend", "Friend's guesses"],
+          ]}
+        />
+        <Text style={styles.status} accessibilityLiveRegion="polite">
+          {lastOpponent
+            ? `Friend's last result: ${lastOpponent.clue.dead} Dead · ${lastOpponent.clue.injured} Injured`
+            : "Both guesses are revealed together."}
         </Text>
-      </Pressable>
-    </Panel>
+        <GuessBoard
+          guesses={
+            view === "you" ? resolvedHistory.own : resolvedHistory.opponent
+          }
+          emptyText={
+            view === "you" ? "Make your first guess." : "Nothing revealed yet."
+          }
+        />
+        <View style={styles.dock}>
+          {snapshot.ownSecret ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                showOwnSecret ? "Hide your secret" : "Show your secret"
+              }
+              onPress={() => setShowOwnSecret((value) => !value)}
+              style={styles.secretLine}
+            >
+              <Text style={styles.secretLineText}>
+                Your secret:{" "}
+                {showOwnSecret
+                  ? snapshot.ownSecret
+                  : "•".repeat(snapshot.ownSecret.length)}{" "}
+                · {showOwnSecret ? "Hide" : "Show"}
+              </Text>
+            </Pressable>
+          ) : null}
+          {feedback}
+          {submitted ? (
+            <View style={styles.waitingCard} accessibilityLiveRegion="polite">
+              <Text style={styles.waitingTitle}>Guess sent</Text>
+              <Text style={styles.waitingText}>
+                {snapshot.opponent.submittedThisRound
+                  ? "Resolving the round…"
+                  : "Waiting for your friend."}
+              </Text>
+            </View>
+          ) : (
+            <>
+              {repeatedGuess ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  You already tried that code.
+                </Text>
+              ) : null}
+              <CodeSlots
+                length={level.length}
+                value={guessDraft}
+                label="Current guess"
+              />
+              <DigitKeypad
+                alphabet={level.alphabet}
+                value={guessDraft}
+                showUtility={false}
+                full={guessComplete}
+                disabled={!canMutate}
+                onSymbol={(symbol) => setGuessDraft((value) => value + symbol)}
+                onBackspace={() => setGuessDraft((value) => value.slice(0, -1))}
+                onClear={() => setGuessDraft("")}
+              />
+              <View style={styles.actionRow}>
+                <UtilityKey
+                  label="Clear"
+                  accessibilityLabel="Clear"
+                  onPress={() => setGuessDraft("")}
+                  disabled={!canMutate || guessDraft.length === 0}
+                />
+                <UtilityKey
+                  label="⌫"
+                  accessibilityLabel="Delete last"
+                  onPress={() => setGuessDraft((value) => value.slice(0, -1))}
+                  disabled={!canMutate || guessDraft.length === 0}
+                />
+                <View style={styles.guessButton}>
+                  <PrimaryButton
+                    title={busy ? "Sending…" : "Guess"}
+                    onPress={submitGuess}
+                    disabled={!canGuess}
+                  />
+                </View>
+              </View>
+            </>
+          )}
+        </View>
+      </ScreenShell>
+    );
+  }
+
+  /* ---------------- Setup: choose secret ---------------- */
+  if (secretEntry) {
+    return (
+      <ScreenShell>
+        <AppHeader
+          title={levelName(level.id)}
+          onBack={() => router.replace("/")}
+          backLabel="Back to home. The room stays open."
+          right={leaveButton}
+        />
+        {banner}
+        <Text accessibilityRole="header" style={styles.heading}>
+          Choose your secret
+        </Text>
+        <Text style={styles.sub}>
+          Your friend must crack it. Use different digits. It locks once
+          submitted.
+        </Text>
+        <View style={styles.slots}>
+          <CodeSlots
+            length={level.length}
+            value={secretDraft}
+            masked={!showOwnSecret}
+            label="Your secret"
+          />
+          <View style={styles.tileRow}>
+            <TextAction
+              title={showOwnSecret ? "Hide" : "Show"}
+              onPress={() => setShowOwnSecret((value) => !value)}
+            />
+            <TextAction
+              title="Random"
+              onPress={() => {
+                const generated = randomSecret(level.alphabet, level.length);
+                setSecretDraft(generated);
+              }}
+              disabled={!canMutate}
+            />
+          </View>
+        </View>
+        <DigitKeypad
+          alphabet={level.alphabet}
+          value={secretDraft}
+          full={secretComplete}
+          disabled={!canMutate}
+          onSymbol={(symbol) => setSecretDraft((value) => value + symbol)}
+          onBackspace={() => setSecretDraft((value) => value.slice(0, -1))}
+          onClear={() => setSecretDraft("")}
+        />
+        <Text style={styles.metaCenter}>Never use a real PIN or password.</Text>
+        {feedback}
+        <PrimaryButton
+          title={busy ? "Locking…" : "Lock my code"}
+          onPress={lockSecret}
+          disabled={!canMutate || !validSecret}
+        />
+      </ScreenShell>
+    );
+  }
+
+  /* ---------------- Lobby: waiting / locked ---------------- */
+  return (
+    <ScreenShell>
+      <AppHeader
+        title={levelName(level.id)}
+        onBack={() => router.replace("/")}
+        backLabel="Back to home. The room stays open."
+        right={leaveButton}
+      />
+      {banner}
+      {lobby && snapshot.status === "waiting" ? (
+        <>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Invite your friend
+          </Text>
+          <Text style={styles.sub}>
+            Send the code. The game starts when they join.
+          </Text>
+          <RoomCodeCard
+            code={snapshot.roomCode}
+            onCopy={() => void copyRoomCode()}
+            onShare={() => void shareRoomCode()}
+          />
+        </>
+      ) : (
+        <>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Code locked
+          </Text>
+          <Text style={styles.sub}>
+            {snapshot.opponent.ready
+              ? "Both codes are locked. Starting…"
+              : "Waiting for your friend to lock theirs."}
+          </Text>
+          {snapshot.ownSecret ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                showOwnSecret ? "Hide your secret" : "Show your secret"
+              }
+              onPress={() => setShowOwnSecret((value) => !value)}
+              style={styles.slots}
+            >
+              <View style={styles.tileRow}>
+                {[...snapshot.ownSecret].map((symbol, index) => (
+                  <Tile
+                    key={index}
+                    symbol={showOwnSecret ? symbol : "•"}
+                    size={52}
+                  />
+                ))}
+              </View>
+              <Text style={styles.metaSmall}>
+                {showOwnSecret ? "Tap to hide" : "Tap to show your code"}
+              </Text>
+            </Pressable>
+          ) : null}
+        </>
+      )}
+      <View style={styles.pillWrap}>
+        <ReadyPills
+          items={
+            joined
+              ? readyItems
+              : [
+                  { label: "You", ready: true },
+                  { label: "Friend", ready: false },
+                ]
+          }
+        />
+      </View>
+      {feedback}
+    </ScreenShell>
   );
 }
 
-function resultTitle(snapshot: RoomSnapshot): string {
-  if (snapshot.status === "completed" && snapshot.result?.outcome === "draw") {
-    return "Draw";
-  }
-  if (snapshot.status === "completed" && snapshot.result?.outcome === "win") {
-    return snapshot.result.winnerSlot === snapshot.self.slot
-      ? "You won!"
-      : "Your friend won";
-  }
-  if (snapshot.status === "resigned") {
-    return snapshot.result?.winnerSlot === snapshot.self.slot
-      ? "Your friend resigned"
-      : "You resigned";
-  }
-  if (snapshot.status === "cancelled") {
-    return "Room cancelled";
-  }
-  return "Room expired";
+function levelName(id: string): string {
+  return (
+    LEVELS.find((candidate) => candidate.id === id)?.label ?? "Friend match"
+  );
 }
 
-function resultDescription(snapshot: RoomSnapshot): string {
+function randomSecret(alphabet: string, length: number): string {
+  const pool = [...alphabet];
+  let result = "";
+  for (let index = 0; index < length; index += 1) {
+    const pick = Math.floor(Math.random() * pool.length);
+    result += pool.splice(pick, 1)[0] ?? "";
+  }
+  return result;
+}
+
+function resultOutcome(
+  snapshot: RoomSnapshot,
+  level: LevelDefinition,
+): { title: string; detail: string; color: string } {
+  const own = snapshot.self.slot;
   if (snapshot.status === "completed" && snapshot.result?.outcome === "draw") {
-    return "Both players solved the other's secret in the same round, or the round limit was reached.";
+    const last = snapshot.resolvedRounds[snapshot.resolvedRounds.length - 1];
+    const bothSolved =
+      last !== undefined &&
+      isSolved(last.playerOneClue, level) &&
+      isSolved(last.playerTwoClue, level);
+    return bothSolved
+      ? {
+          title: "Great minds think alike.",
+          detail: "You both cracked each other's code in the same round.",
+          color: colors.winFg,
+        }
+      : {
+          title: "Neither code cracked.",
+          detail: "The round limit was reached. It's a draw.",
+          color: colors.warningFg,
+        };
   }
   if (snapshot.status === "completed" && snapshot.result?.outcome === "win") {
-    return snapshot.result.winnerSlot === snapshot.self.slot
-      ? "Your guess solved your friend's secret first."
-      : "Your friend solved your secret first.";
+    return snapshot.result.winnerSlot === own
+      ? {
+          title: "Code cracked!",
+          detail: "You solved your friend's code first.",
+          color: colors.winFg,
+        }
+      : {
+          title: "Your friend got you.",
+          detail: "They cracked your code first. Rematch?",
+          color: colors.exactFg,
+        };
   }
   if (snapshot.status === "resigned") {
-    return snapshot.result?.winnerSlot === snapshot.self.slot
-      ? "Your friend left the active match. Secrets were not revealed."
-      : "You left the active match. Secrets were not revealed.";
+    return snapshot.result?.winnerSlot === own
+      ? {
+          title: "Your friend resigned.",
+          detail: "They left the match. Secrets stay hidden.",
+          color: colors.warningFg,
+        }
+      : {
+          title: "You resigned.",
+          detail: "You left the match. Secrets stay hidden.",
+          color: colors.warningFg,
+        };
   }
   if (snapshot.status === "cancelled") {
-    return "This room was cancelled before play began.";
+    return {
+      title: "Room cancelled.",
+      detail: "This room was closed before play began.",
+      color: colors.warningFg,
+    };
   }
-  return "This room expired and its secrets were deleted.";
+  return {
+    title: "Room expired.",
+    detail: "This room timed out and its codes were deleted.",
+    color: colors.warningFg,
+  };
 }
 
 function errorMessage(error: unknown): string {
@@ -819,62 +943,68 @@ function errorMessage(error: unknown): string {
 
 const styles = StyleSheet.create({
   heading: {
-    color: "#20251d",
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  body: {
-    color: "#41473c",
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  roomCode: {
-    color: "#20251d",
-    fontSize: 30,
-    fontWeight: "900",
-    letterSpacing: 8,
-    textAlign: "center",
-  },
-  codeDraft: {
-    color: "#20251d",
-    fontSize: 26,
+    color: colors.ink,
+    fontSize: type.heading,
     fontWeight: "800",
-    letterSpacing: 8,
+    marginTop: space.sm,
+  },
+  sub: {
+    color: colors.mutedText,
+    fontSize: type.body,
+    marginBottom: space.lg,
+    marginTop: space.xs,
+  },
+  body: { color: colors.ink, fontSize: type.body, lineHeight: 23 },
+  top: { gap: space.sm, paddingTop: space.lg },
+  headline: { fontSize: type.result, fontWeight: "800", letterSpacing: -0.5 },
+  meta: { color: colors.mutedText, fontSize: type.label },
+  metaSmall: { color: colors.mutedText, fontSize: 13 },
+  metaCenter: {
+    color: colors.mutedText,
+    fontSize: 13,
+    marginVertical: space.md,
     textAlign: "center",
   },
-  editRow: {
+  secrets: {
     flexDirection: "row",
-    justifyContent: "center",
+    flexWrap: "wrap",
+    gap: space.xl,
+    paddingVertical: space.lg,
   },
-  editButton: {
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: 14,
-  },
-  editButtonText: {
-    color: "#40533b",
-    fontWeight: "700",
-  },
-  secretToggle: {
-    alignSelf: "center",
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: 14,
-  },
-  waitingText: {
-    color: "#40533b",
-    fontSize: 15,
-    fontWeight: "700",
-    lineHeight: 22,
-  },
-  notice: {
-    color: "#40533b",
+  secret: { gap: space.xs },
+  tileRow: { flexDirection: "row", gap: space.xs, justifyContent: "center" },
+  slots: { alignItems: "center", gap: space.xs, marginBottom: space.lg },
+  resultBoard: { height: 240, marginVertical: space.md },
+  actions: { gap: space.md },
+  links: { flexDirection: "row", gap: space.lg, justifyContent: "center" },
+  pillWrap: { marginTop: space.xl },
+  status: {
+    color: colors.mutedText,
     fontSize: 14,
-    lineHeight: 20,
+    paddingVertical: space.sm,
+    textAlign: "center",
   },
+  dock: { gap: space.sm, paddingBottom: space.sm },
+  secretLine: { alignItems: "center", justifyContent: "center", minHeight: 36 },
+  secretLineText: { color: colors.mutedText, fontSize: 14, fontWeight: "600" },
+  waitingCard: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    gap: space.xs,
+    padding: space.xl,
+  },
+  waitingTitle: { color: colors.ink, fontSize: 20, fontWeight: "800" },
+  waitingText: { color: colors.mutedText, fontSize: type.body },
+  actionRow: { flexDirection: "row", gap: space.sm },
+  guessButton: { flex: 3 },
+  notice: { color: colors.mutedText, fontSize: 14, textAlign: "center" },
   error: {
-    color: "#a12622",
+    color: colors.exactFg,
     fontSize: 14,
     fontWeight: "700",
+    textAlign: "center",
   },
 });
