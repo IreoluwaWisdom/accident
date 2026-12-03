@@ -154,7 +154,7 @@ export default function ResultsScreen() {
 
   return (
     <ScreenShell>
-      <FadeIn style={styles.top} duration={280} distance={12}>
+      <FadeIn style={styles.top} duration={300} distance={6}>
         <Text
           accessibilityRole="header"
           style={[styles.headline, { color: tone }]}

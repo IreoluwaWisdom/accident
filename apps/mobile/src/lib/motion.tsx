@@ -52,11 +52,9 @@ export const feedback = {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
     );
   },
-  /** Gentle nudge: invalid input or a subdued outcome. */
+  /** Very light nudge: invalid input or a subdued outcome. */
   warn(): void {
-    safely(() =>
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
-    );
+    safely(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
   },
 };
 
@@ -68,8 +66,8 @@ export const feedback = {
 export function FadeIn({
   children,
   delay = 0,
-  duration = 240,
-  distance = 8,
+  duration = 260,
+  distance = 6,
   style,
 }: Readonly<{
   children: ReactNode;
@@ -115,7 +113,7 @@ export function FadeIn({
   );
 }
 
-/** Small scale "pop" when `trigger` changes to a truthy value. */
+/** Gentle scale-in (no overshoot) when `trigger` changes to a truthy value. */
 export function usePop(trigger: unknown, delay = 0): Animated.Value {
   const reduced = useReducedMotion();
   const scale = useRef(new Animated.Value(1)).current;
@@ -124,13 +122,13 @@ export function usePop(trigger: unknown, delay = 0): Animated.Value {
       scale.setValue(1);
       return;
     }
-    scale.setValue(0.82);
+    scale.setValue(0.94);
     Animated.sequence([
       Animated.delay(delay),
-      Animated.spring(scale, {
+      Animated.timing(scale, {
         toValue: 1,
-        friction: 5,
-        tension: 220,
+        duration: 160,
+        easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
     ]).start();
@@ -148,23 +146,18 @@ export function useShake(active: boolean): Animated.Value {
     }
     Animated.sequence([
       Animated.timing(offset, {
-        toValue: 8,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(offset, {
-        toValue: -8,
-        duration: 80,
-        useNativeDriver: true,
-      }),
-      Animated.timing(offset, {
-        toValue: 5,
+        toValue: 3,
         duration: 70,
         useNativeDriver: true,
       }),
       Animated.timing(offset, {
+        toValue: -3,
+        duration: 110,
+        useNativeDriver: true,
+      }),
+      Animated.timing(offset, {
         toValue: 0,
-        duration: 50,
+        duration: 70,
         useNativeDriver: true,
       }),
     ]).start();

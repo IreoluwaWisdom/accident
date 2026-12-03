@@ -741,7 +741,7 @@ export function GuessRow({
     </View>
   );
   return animate ? (
-    <FadeIn duration={200} distance={10}>
+    <FadeIn duration={220} distance={6}>
       {row}
     </FadeIn>
   ) : (
