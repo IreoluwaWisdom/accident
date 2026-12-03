@@ -1,22 +1,26 @@
-import { Link, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Share, Text } from "react-native";
+import { Share, StyleSheet, Text, View } from "react-native";
 
 import { LEVELS } from "@accident/game-core";
 
 import {
-  ActionButton,
-  GuessHistory,
-  Page,
-  PageTitle,
-  Panel,
-} from "../components/game-ui";
+  GuessBoard,
+  PrimaryButton,
+  ScreenShell,
+  SecondaryButton,
+  SegmentedControl,
+  TextAction,
+  Tile,
+} from "../components/ui";
+import { colors, space, type } from "../theme";
 import { useLocalStore } from "../features/local/local-store-provider";
 
 export default function ResultsScreen() {
   const router = useRouter();
   const { snapshot } = useLocalStore();
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<"you" | "rival">("you");
   const match = snapshot.data?.activeMatch;
   const level = match
     ? LEVELS.find((candidate) => candidate.id === match.rulesId)
@@ -51,11 +55,15 @@ export default function ResultsScreen() {
   const attempts = playerGuesses.length;
   const resultTitle =
     match.status === "won"
-      ? "You solved it!"
+      ? "Code cracked!"
       : match.status === "draw"
-        ? "Par draw"
+        ? match.mode === "controlled"
+          ? "Great minds think alike."
+          : "Right on par."
         : match.status === "lost"
-          ? "Out of guesses"
+          ? match.mode === "controlled"
+            ? "The computer got you."
+            : "Not this time."
           : "Match abandoned";
   const resultDetail =
     match.status === "won"
@@ -112,73 +120,121 @@ export default function ResultsScreen() {
     }
   }
 
+  const tone =
+    match.status === "won" || match.status === "draw"
+      ? colors.winFg
+      : match.status === "lost"
+        ? colors.exactFg
+        : colors.warningFg;
+  const secrets =
+    match.status === "abandoned"
+      ? null
+      : match.mode === "controlled"
+        ? ([
+            ["Your secret", match.humanSecret],
+            ["Computer's code", match.computerSecret],
+          ] as const)
+        : ([["Benchmark code", match.secret]] as const);
+  const shownGuesses = view === "you" ? playerGuesses : botGuesses;
+
   return (
-    <Page>
-      <PageTitle title={resultTitle} subtitle={resultDetail} />
-      <Panel>
-        <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-          {resultLevel.label} ·{" "}
-          {match.mode === "controlled" ? "Controlled duel" : "Benchmark"}
+    <ScreenShell>
+      <View style={styles.top}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.headline, { color: tone }]}
+        >
+          {resultTitle}
         </Text>
-        <Text>
-          {attempts} {attempts === 1 ? "round" : "rounds"} used · bot target{" "}
-          {resultLevel.soloPar}
+        <Text style={styles.detail}>{resultDetail}</Text>
+        <Text style={styles.meta}>
+          {resultLevel.label} · {attempts} {attempts === 1 ? "round" : "rounds"}{" "}
+          · target {resultLevel.soloPar}
         </Text>
-        {match.status === "abandoned" ? null : match.mode === "controlled" ? (
-          <>
-            <Text>Your secret: {match.humanSecret}</Text>
-            <Text>Computer's code: {match.computerSecret}</Text>
-          </>
-        ) : (
-          <Text>Benchmark code: {match.secret}</Text>
-        )}
-        {match.status === "won" || match.status === "draw" ? (
-          <Text>This result unlocks progress in the numeric levels.</Text>
-        ) : match.status === "lost" ? (
-          <Text>
-            No progress is lost. You can try this level again whenever you’re
-            ready.
-          </Text>
-        ) : null}
-      </Panel>
-      <Panel>
-        <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-          Your guesses
-        </Text>
-        <GuessHistory guesses={playerGuesses} />
-      </Panel>
-      {match.mode === "controlled" ? (
-        <Panel>
-          <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-            Bot's guesses
-          </Text>
-          <GuessHistory guesses={botGuesses} />
-        </Panel>
+      </View>
+
+      {secrets ? (
+        <View style={styles.secrets}>
+          {secrets.map(([label, code]) => (
+            <View key={label} style={styles.secret}>
+              <Text style={styles.secretLabel}>{label}</Text>
+              <View
+                accessible
+                accessibilityLabel={`${label}: ${[...code].join(" ")}`}
+                style={styles.secretTiles}
+              >
+                {[...code].map((symbol, index) => (
+                  <Tile key={index} symbol={symbol} size={40} />
+                ))}
+              </View>
+            </View>
+          ))}
+        </View>
       ) : null}
-      {nextUnlocked && nextLevel ? (
-        <ActionButton
-          title={`Continue to ${nextLevel.label}`}
-          onPress={() => startAgain(nextLevel.id)}
+
+      {match.mode === "controlled" ? (
+        <SegmentedControl
+          value={view}
+          onChange={setView}
+          options={[
+            ["you", "You", "Your guesses"],
+            ["rival", "Computer", "Computer's guesses"],
+          ]}
         />
       ) : null}
-      <ActionButton
-        title={`Play ${resultLevel.label} again`}
-        onPress={() => startAgain(resultLevel.id)}
-        secondary={Boolean(nextUnlocked)}
-      />
-      <ActionButton
-        title="Share result"
-        onPress={() => void shareResult()}
-        secondary
-      />
-      {error ? (
-        <Text accessibilityRole="alert" style={{ color: "#a12622" }}>
-          {error}
-        </Text>
-      ) : null}
-      <Link href="/stats" accessibilityRole="link">
-        View statistics
-      </Link>
-    </Page>
+      <View style={styles.board}>
+        <GuessBoard guesses={shownGuesses} showLegend={false} />
+      </View>
+
+      <View style={styles.actions}>
+        {nextUnlocked && nextLevel ? (
+          <PrimaryButton
+            title={`Next: ${nextLevel.label}`}
+            onPress={() => startAgain(nextLevel.id)}
+          />
+        ) : (
+          <PrimaryButton
+            title="Play again"
+            onPress={() => startAgain(resultLevel.id)}
+          />
+        )}
+        {nextUnlocked ? (
+          <SecondaryButton
+            title="Play again"
+            onPress={() => startAgain(resultLevel.id)}
+          />
+        ) : null}
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        ) : null}
+        <View style={styles.links}>
+          <TextAction title="Share" onPress={() => void shareResult()} />
+          <TextAction title="Home" onPress={() => router.replace("/")} />
+          <TextAction title="Records" onPress={() => router.push("/stats")} />
+        </View>
+      </View>
+    </ScreenShell>
   );
 }
+
+const styles = StyleSheet.create({
+  top: { gap: space.sm, paddingTop: space.xl },
+  headline: { fontSize: type.result, fontWeight: "800", letterSpacing: -0.5 },
+  detail: { color: colors.ink, fontSize: type.body, lineHeight: 23 },
+  meta: { color: colors.mutedText, fontSize: type.label },
+  secrets: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space.xl,
+    paddingVertical: space.lg,
+  },
+  secret: { gap: space.xs },
+  secretLabel: { color: colors.mutedText, fontSize: 13 },
+  secretTiles: { flexDirection: "row", gap: space.xs },
+  board: { height: 260, marginVertical: space.md },
+  actions: { gap: space.md },
+  links: { flexDirection: "row", gap: space.lg, justifyContent: "center" },
+  error: { color: colors.exactFg, fontSize: 14, fontWeight: "700" },
+});

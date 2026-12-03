@@ -20,6 +20,7 @@ import {
   IconButton,
   PrimaryButton,
   ScreenShell,
+  SegmentedControl,
   UtilityKey,
 } from "../components/ui";
 import { useLocalStore } from "../features/local/local-store-provider";
@@ -173,34 +174,14 @@ export default function PlayScreen() {
       />
 
       {controlled ? (
-        <View style={styles.segment} accessibilityRole="tablist">
-          {(
-            [
-              ["you", "You"],
-              ["rival", "Computer"],
-            ] as const
-          ).map(([key, label]) => (
-            <Pressable
-              key={key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: view === key }}
-              accessibilityLabel={
-                key === "you" ? "Your guesses" : "Computer's guesses"
-              }
-              onPress={() => setView(key)}
-              style={[styles.segmentItem, view === key && styles.segmentActive]}
-            >
-              <Text
-                style={[
-                  styles.segmentText,
-                  view === key && { color: colors.onInk },
-                ]}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <SegmentedControl
+          value={view}
+          onChange={setView}
+          options={[
+            ["you", "You", "Your guesses"],
+            ["rival", "Computer", "Computer's guesses"],
+          ]}
+        />
       ) : null}
       <Text style={styles.status} accessibilityLiveRegion="polite">
         {controlled
@@ -322,23 +303,6 @@ export default function PlayScreen() {
 
 const styles = StyleSheet.create({
   headerRight: { flexDirection: "row" },
-  segment: {
-    alignSelf: "center",
-    backgroundColor: colors.disabledBg,
-    borderRadius: radius.button,
-    flexDirection: "row",
-    padding: 3,
-  },
-  segmentItem: {
-    alignItems: "center",
-    borderRadius: radius.button - 3,
-    justifyContent: "center",
-    minHeight: 40,
-    minWidth: 104,
-    paddingHorizontal: space.lg,
-  },
-  segmentActive: { backgroundColor: colors.ink },
-  segmentText: { color: colors.ink, fontSize: 15, fontWeight: "700" },
   status: {
     color: colors.mutedText,
     fontSize: 14,

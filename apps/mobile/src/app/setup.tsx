@@ -1,17 +1,22 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { LEVELS, isValidCode } from "@accident/game-core";
 import { SolverError } from "@accident/solver";
 
+import { Page, PageTitle, ActionButton } from "../components/game-ui";
 import {
-  ActionButton,
-  CodeKeypad,
-  Page,
-  PageTitle,
-  Panel,
-} from "../components/game-ui";
+  AppHeader,
+  CodeSlots,
+  DigitKeypad,
+  IconButton,
+  PrimaryButton,
+  ScreenShell,
+  SecondaryButton,
+  TextAction,
+} from "../components/ui";
+import { colors, space, type } from "../theme";
 import { useLocalStore } from "../features/local/local-store-provider";
 
 export default function SetupScreen() {
@@ -99,118 +104,111 @@ export default function SetupScreen() {
   }
 
   return (
-    <Page>
-      <PageTitle
-        title={`${activeLevel.label} setup`}
-        subtitle="Choose the secret the bot will solve. It is locked for this match."
+    <ScreenShell>
+      <AppHeader
+        title={activeLevel.label}
+        onBack={() => router.back()}
+        right={
+          <IconButton
+            glyph="?"
+            label="How to play"
+            onPress={() => router.push("/tutorial")}
+          />
+        }
       />
-      <Panel>
-        <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-          Your secret
-        </Text>
-        <Text>
-          The bot's certified plan targets this code. A separate fixed code is
-          generated for you to guess; neither code changes during the match.
-        </Text>
-        <Text
-          accessibilityLabel={
-            showSecret
-              ? `Your secret: ${[...secret].join(" ") || "empty"}`
-              : "Your secret is hidden"
-          }
-          style={{
-            color: "#20251d",
-            fontSize: 26,
-            fontWeight: "800",
-            letterSpacing: 8,
-            textAlign: "center",
-          }}
-        >
-          {showSecret
-            ? secret.padEnd(activeLevel.length, "·")
-            : "•".repeat(activeLevel.length)}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            showSecret ? "Hide your secret" : "Show your secret"
-          }
-          accessibilityState={{ disabled: starting }}
-          disabled={starting}
-          onPress={() => setShowSecret((visible) => !visible)}
-          style={{ alignSelf: "center", padding: 8 }}
-        >
-          <Text style={{ color: "#40533b", fontWeight: "700" }}>
-            {showSecret ? "Hide secret" : "Show secret"}
-          </Text>
-        </Pressable>
-        <CodeKeypad
-          alphabet={activeLevel.alphabet}
+      <Text accessibilityRole="header" style={styles.heading}>
+        Choose your secret
+      </Text>
+      <Text style={styles.sub}>
+        Your opponent must crack it. Use different digits.
+      </Text>
+
+      <View style={styles.slots}>
+        <CodeSlots
+          length={activeLevel.length}
           value={secret}
-          onChange={setSecret}
-          disabled={starting || secret.length >= activeLevel.length}
+          masked={!showSecret}
+          label="Your secret"
         />
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Remove last secret digit"
-            accessibilityState={{
-              disabled: starting || secret.length === 0,
-            }}
-            disabled={starting || secret.length === 0}
-            onPress={() => setSecret((value) => value.slice(0, -1))}
-            style={{ padding: 10 }}
-          >
-            <Text style={{ color: "#40533b", fontWeight: "700" }}>
-              Backspace
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Clear secret"
-            accessibilityState={{
-              disabled: starting || secret.length === 0,
-            }}
-            disabled={starting || secret.length === 0}
-            onPress={() => setSecret("")}
-            style={{ padding: 10 }}
-          >
-            <Text style={{ color: "#40533b", fontWeight: "700" }}>Clear</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Choose a random secret"
-            accessibilityState={{ disabled: starting }}
+        <View style={styles.row}>
+          <TextAction
+            title={showSecret ? "Hide" : "Show"}
+            onPress={() => setShowSecret((visible) => !visible)}
             disabled={starting}
+          />
+          <TextAction
+            title="Random"
             onPress={chooseRandomSecret}
-            style={{ padding: 10 }}
-          >
-            <Text style={{ color: "#40533b", fontWeight: "700" }}>Random</Text>
-          </Pressable>
+            disabled={starting}
+          />
         </View>
-      </Panel>
-      <Text>
-        Digits 0–9 · {activeLevel.length} distinct digits · bot target{" "}
-        {activeLevel.soloPar} rounds
+      </View>
+
+      <DigitKeypad
+        alphabet={activeLevel.alphabet}
+        value={secret}
+        full={secret.length >= activeLevel.length}
+        disabled={starting}
+        onSymbol={(symbol) => setSecret((value) => value + symbol)}
+        onBackspace={() => setSecret((value) => value.slice(0, -1))}
+        onClear={() => setSecret("")}
+      />
+
+      <Text style={styles.note}>
+        The computer's path to your code is fixed, so a lucky guess can still
+        beat it. Avoid real PINs.
       </Text>
       {error ? (
-        <Text accessibilityRole="alert" style={{ color: "#a12622" }}>
+        <Text accessibilityRole="alert" style={styles.error}>
           {error}
         </Text>
       ) : null}
-      <ActionButton
-        title={starting ? "Locking secrets…" : "Lock secret and start duel"}
-        onPress={() => void beginControlledDuel()}
-        disabled={!validSecret || starting}
-      />
-      {benchmarkAvailable ? (
-        <ActionButton
-          title="Play Beat the benchmark instead"
-          onPress={() => void beginBenchmarkFallback()}
-          disabled={starting}
-          secondary
+      <View style={styles.actions}>
+        <PrimaryButton
+          title={starting ? "Locking…" : "Lock my code"}
+          onPress={() => void beginControlledDuel()}
+          disabled={!validSecret || starting}
         />
-      ) : null}
-    </Page>
+        {benchmarkAvailable ? (
+          <SecondaryButton
+            title="Play the benchmark instead"
+            subtitle="A certified computer path isn't available"
+            onPress={() => void beginBenchmarkFallback()}
+            disabled={starting}
+          />
+        ) : null}
+      </View>
+    </ScreenShell>
   );
 }
+
+const styles = StyleSheet.create({
+  heading: {
+    color: colors.ink,
+    fontSize: type.heading,
+    fontWeight: "800",
+    marginTop: space.sm,
+  },
+  sub: {
+    color: colors.mutedText,
+    fontSize: type.body,
+    marginBottom: space.lg,
+    marginTop: space.xs,
+  },
+  slots: { alignItems: "center", gap: space.xs, marginBottom: space.lg },
+  row: { flexDirection: "row", gap: space.xl },
+  note: {
+    color: colors.mutedText,
+    fontSize: 13,
+    marginVertical: space.lg,
+    textAlign: "center",
+  },
+  error: {
+    color: colors.exactFg,
+    fontSize: 14,
+    fontWeight: "700",
+    marginBottom: space.md,
+    textAlign: "center",
+  },
+  actions: { gap: space.md },
+});

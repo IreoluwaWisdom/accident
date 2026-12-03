@@ -442,6 +442,40 @@ export function DigitKeypad({
   );
 }
 
+export function SegmentedControl<T extends string>({
+  options,
+  value,
+  onChange,
+}: Readonly<{
+  options: readonly (readonly [T, string, string])[];
+  value: T;
+  onChange: (value: T) => void;
+}>) {
+  return (
+    <View style={styles.segment} accessibilityRole="tablist">
+      {options.map(([key, label, a11y]) => (
+        <Pressable
+          key={key}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: value === key }}
+          accessibilityLabel={a11y}
+          onPress={() => onChange(key)}
+          style={[styles.segmentItem, value === key && styles.segmentActive]}
+        >
+          <Text
+            style={[
+              styles.segmentText,
+              value === key && { color: colors.onInk },
+            ]}
+          >
+            {label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Clues and history                                                   */
 /* ------------------------------------------------------------------ */
@@ -554,6 +588,23 @@ export function GuessBoard({
 }
 
 const styles = StyleSheet.create({
+  segment: {
+    alignSelf: "center",
+    backgroundColor: colors.disabledBg,
+    borderRadius: radius.button,
+    flexDirection: "row",
+    padding: 3,
+  },
+  segmentItem: {
+    alignItems: "center",
+    borderRadius: radius.button - 3,
+    justifyContent: "center",
+    minHeight: 40,
+    minWidth: 104,
+    paddingHorizontal: space.lg,
+  },
+  segmentActive: { backgroundColor: colors.ink },
+  segmentText: { color: colors.ink, fontSize: 15, fontWeight: "700" },
   shell: { flex: 1, backgroundColor: colors.canvas },
   shellScroll: { flexGrow: 1, paddingBottom: space.xl },
   shellFill: { flex: 1 },
