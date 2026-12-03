@@ -3,13 +3,25 @@ import { Pressable } from "react-native";
 import { useRef } from "react";
 import type { ReactNode } from "react";
 import type { ScrollViewInstance } from "react-native";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { Clue, GuessRecord } from "@accident/game-core";
 
+import { colors } from "../theme";
+import { AppHeader } from "./ui";
+
 export function Page({ children }: Readonly<{ children: ReactNode }>) {
+  const router = useRouter();
   return (
     <SafeAreaView style={styles.safeArea}>
+      <View style={styles.headerWrap}>
+        <AppHeader
+          onBack={() =>
+            router.canGoBack() ? router.back() : router.replace("/")
+          }
+        />
+      </View>
       <ScrollView
         style={styles.page}
         contentContainerStyle={styles.pageContent}
@@ -163,11 +175,12 @@ export function formatClue(clue: Clue): string {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#f5f2eb",
+    backgroundColor: colors.canvas,
   },
+  headerWrap: { paddingHorizontal: 12 },
   page: {
     flex: 1,
-    backgroundColor: "#f5f2eb",
+    backgroundColor: colors.canvas,
   },
   pageContent: {
     flexGrow: 1,
@@ -179,27 +192,27 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: {
-    color: "#20251d",
+    color: colors.ink,
     fontSize: 32,
     fontWeight: "800",
   },
   subtitle: {
-    color: "#41473c",
+    color: colors.mutedText,
     fontSize: 16,
     lineHeight: 23,
   },
   button: {
     alignItems: "center",
-    backgroundColor: "#40533b",
-    borderRadius: 12,
+    backgroundColor: colors.ink,
+    borderRadius: 16,
     minHeight: 52,
     justifyContent: "center",
     paddingHorizontal: 18,
     paddingVertical: 14,
   },
   secondaryButton: {
-    backgroundColor: "#e5e3db",
-    borderColor: "#66705a",
+    backgroundColor: colors.disabledBg,
+    borderColor: colors.border,
     borderWidth: 1,
   },
   disabledButton: {
@@ -209,29 +222,29 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   buttonText: {
-    color: "#ffffff",
+    color: colors.onInk,
     fontSize: 16,
     fontWeight: "700",
     textAlign: "center",
   },
   secondaryButtonText: {
-    color: "#20251d",
+    color: colors.ink,
   },
   panel: {
-    backgroundColor: "#ffffff",
-    borderColor: "#dfded5",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderRadius: 14,
     borderWidth: 1,
     gap: 12,
     padding: 16,
   },
   clue: {
-    color: "#41473c",
+    color: colors.mutedText,
     fontSize: 14,
     fontWeight: "700",
   },
   muted: {
-    color: "#66705a",
+    color: colors.border,
     fontSize: 14,
     lineHeight: 20,
   },
@@ -243,14 +256,14 @@ const styles = StyleSheet.create({
   },
   guessRow: {
     alignItems: "center",
-    borderBottomColor: "#e5e3db",
+    borderBottomColor: colors.disabledBg,
     borderBottomWidth: 1,
     flexDirection: "row",
     justifyContent: "space-between",
     paddingBottom: 8,
   },
   guessCode: {
-    color: "#20251d",
+    color: colors.ink,
     fontSize: 18,
     fontWeight: "800",
     letterSpacing: 4,
@@ -263,8 +276,8 @@ const styles = StyleSheet.create({
   },
   key: {
     alignItems: "center",
-    backgroundColor: "#ffffff",
-    borderColor: "#dfded5",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderRadius: 10,
     borderWidth: 1,
     justifyContent: "center",
@@ -276,10 +289,10 @@ const styles = StyleSheet.create({
     opacity: 0.35,
   },
   pressedKey: {
-    backgroundColor: "#e5e3db",
+    backgroundColor: colors.disabledBg,
   },
   keyText: {
-    color: "#20251d",
+    color: colors.ink,
     fontSize: 18,
     fontWeight: "700",
   },

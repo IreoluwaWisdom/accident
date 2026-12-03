@@ -3,6 +3,7 @@ import { useState } from "react";
 import { StyleSheet, Text } from "react-native";
 
 import { ActionButton, Page, PageTitle, Panel } from "../components/game-ui";
+import { colors } from "../theme";
 import { LocalStoreError } from "../features/local/local-data";
 import {
   LocalStoreProvider,
@@ -92,25 +93,10 @@ function AppRoutes() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: "#f5f2eb" },
-        headerTintColor: "#20251d",
-        headerTitleStyle: { fontWeight: "700" },
-        contentStyle: { backgroundColor: "#f5f2eb" },
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.canvas },
       }}
-    >
-      <Stack.Screen name="index" options={{ title: "Accident" }} />
-      <Stack.Screen name="tutorial" options={{ title: "How to play" }} />
-      <Stack.Screen name="difficulty" options={{ title: "Choose a level" }} />
-      <Stack.Screen name="setup" options={{ title: "Lock your secret" }} />
-      <Stack.Screen name="play" options={{ title: "Solo match" }} />
-      <Stack.Screen name="results" options={{ title: "Match result" }} />
-      <Stack.Screen name="stats" options={{ title: "Statistics" }} />
-      <Stack.Screen name="friends" options={{ title: "Friend match" }} />
-      <Stack.Screen
-        name="friend-room/[roomId]"
-        options={{ title: "Friend room" }}
-      />
-    </Stack>
+    />
   );
 }
 

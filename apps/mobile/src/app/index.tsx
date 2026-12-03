@@ -1,10 +1,17 @@
-import { Link, useRouter } from "expo-router";
-import { Text } from "react-native";
+import { useRouter } from "expo-router";
+import { StyleSheet, Text, View } from "react-native";
 
 import { LEVELS } from "@accident/game-core";
 
-import { ActionButton, Page, PageTitle, Panel } from "../components/game-ui";
+import {
+  PrimaryButton,
+  ScreenShell,
+  SecondaryButton,
+  TextAction,
+  Tile,
+} from "../components/ui";
 import { useLocalStore } from "../features/local/local-store-provider";
+import { colors, space, type } from "../theme";
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -14,92 +21,137 @@ export default function HomeScreen() {
     return null;
   }
 
-  const stats = Object.values(data.stats.byLevel).reduce(
-    (total, levelStats) => ({
-      gamesPlayed: total.gamesPlayed + levelStats.gamesPlayed,
-      wins: total.wins + levelStats.wins,
-      draws: total.draws + levelStats.draws,
-    }),
-    { gamesPlayed: 0, wins: 0, draws: 0 },
+  const gamesPlayed = Object.values(data.stats.byLevel).reduce(
+    (total, levelStats) => total + levelStats.gamesPlayed,
+    0,
+  );
+  const wins = Object.values(data.stats.byLevel).reduce(
+    (total, levelStats) => total + levelStats.wins,
+    0,
   );
   const activeMatch = data.activeMatch;
   const matchLevel = activeMatch
     ? LEVELS.find((level) => level.id === activeMatch.rulesId)
     : undefined;
+  const resuming = activeMatch?.status === "playing";
+  const hasLastResult =
+    activeMatch !== null &&
+    activeMatch !== undefined &&
+    activeMatch.status !== "playing" &&
+    activeMatch.finishedAt !== null;
 
   return (
-    <Page>
-      <PageTitle
-        title="Accident"
-        subtitle="Break the code with careful guesses and truthful clues."
-      />
-      <Panel>
-        <Text>Controlled computer duels</Text>
-        <Text>
-          Lock a secret for the bot, then solve a separate computer code. Its
-          guesses follow a certified, fixed path. A clearly labelled benchmark
-          is available if a level has no certified path.
+    <ScreenShell scroll={false}>
+      <View style={styles.top}>
+        <Text accessibilityRole="header" style={styles.wordmark}>
+          accident<Text style={styles.dot}>.</Text>
         </Text>
-      </Panel>
+        <Text style={styles.tagline}>Think twice. Guess right.</Text>
+      </View>
 
-      {!data.tutorialCompleted ? (
-        <ActionButton
-          title="Start the tutorial"
-          onPress={() => router.push("/tutorial")}
-        />
-      ) : activeMatch?.status === "playing" ? (
-        <ActionButton
-          title={`Resume ${matchLevel?.label ?? "solo"} ${
-            activeMatch.mode === "controlled" ? "duel" : "benchmark"
-          }`}
-          onPress={() => router.push("/play")}
-        />
-      ) : activeMatch && activeMatch.finishedAt !== null ? (
-        <ActionButton
-          title="View your last result"
-          onPress={() => router.push("/results")}
-        />
-      ) : (
-        <ActionButton
-          title="Choose a level"
-          onPress={() => router.push("/difficulty")}
-        />
-      )}
+      <View style={styles.hero} accessibilityElementsHidden>
+        <View style={{ transform: [{ rotate: "-8deg" }] }}>
+          <Tile symbol="?" size={72} tone="ink" />
+        </View>
+        <View style={{ marginTop: space.lg }}>
+          <Tile symbol="4" size={72} />
+        </View>
+        <View style={{ transform: [{ rotate: "7deg" }] }}>
+          <Tile symbol="?" size={72} tone="accent" />
+        </View>
+      </View>
 
-      {data.tutorialCompleted &&
-      activeMatch !== null &&
-      activeMatch.status !== "playing" ? (
-        <ActionButton
-          title="Choose a level"
-          onPress={() => router.push("/difficulty")}
-          secondary
-        />
-      ) : null}
-      <ActionButton
-        title="How to play"
-        onPress={() => router.push("/tutorial")}
-        secondary
-      />
-      <ActionButton
-        title="Play with a friend"
-        onPress={() => router.push("/friends")}
-      />
-      <Panel>
-        <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-          Your progress
-        </Text>
-        <Text>
-          {stats.gamesPlayed} matches · {stats.wins} wins · {stats.draws} draws
-        </Text>
-        <Text>
-          {data.unlockedLevelIds.length} of{" "}
-          {LEVELS.filter((level) => level.progression === "standard").length}{" "}
-          numeric levels unlocked
-        </Text>
-        <Link href="/stats" accessibilityRole="link">
-          View statistics
-        </Link>
-      </Panel>
-    </Page>
+      <View style={styles.actions}>
+        {resuming ? (
+          <>
+            <PrimaryButton
+              title={`Resume ${matchLevel?.label ?? "match"}`}
+              subtitle="Pick up where you left off"
+              onPress={() => router.push("/play")}
+            />
+            <SecondaryButton
+              title="Challenge a friend"
+              subtitle="Create or join a private match"
+              onPress={() => router.push("/friends")}
+            />
+          </>
+        ) : (
+          <>
+            <PrimaryButton
+              title="Play solo"
+              subtitle="Outthink the computer."
+              onPress={() =>
+                router.push(
+                  data.tutorialCompleted ? "/difficulty" : "/tutorial",
+                )
+              }
+            />
+            <SecondaryButton
+              title="Challenge a friend"
+              subtitle="Create or join a private match."
+              onPress={() => router.push("/friends")}
+            />
+          </>
+        )}
+
+        <View style={styles.links}>
+          <TextAction
+            title="How to play"
+            onPress={() => router.push("/tutorial")}
+          />
+          <TextAction
+            title="My records"
+            onPress={() => router.push("/stats")}
+          />
+        </View>
+        {hasLastResult ? (
+          <TextAction
+            title="View last result"
+            onPress={() => router.push("/results")}
+          />
+        ) : null}
+        {gamesPlayed > 0 ? (
+          <Text style={styles.record}>
+            {gamesPlayed} {gamesPlayed === 1 ? "match" : "matches"} · {wins}{" "}
+            {wins === 1 ? "win" : "wins"}
+          </Text>
+        ) : null}
+      </View>
+    </ScreenShell>
   );
 }
+
+const styles = StyleSheet.create({
+  top: { alignItems: "center", paddingTop: space.xl },
+  wordmark: {
+    color: colors.ink,
+    fontSize: type.wordmark,
+    fontWeight: "800",
+    letterSpacing: -1,
+  },
+  dot: { color: colors.accent },
+  tagline: {
+    color: colors.mutedText,
+    fontSize: type.body,
+    marginTop: space.xs,
+  },
+  hero: {
+    alignItems: "center",
+    flex: 1,
+    flexDirection: "row",
+    gap: space.md,
+    justifyContent: "center",
+    minHeight: 100,
+  },
+  actions: { gap: space.md, paddingBottom: space.md },
+  links: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: space.lg,
+  },
+  record: {
+    color: colors.mutedText,
+    fontSize: 13,
+    textAlign: "center",
+  },
+});

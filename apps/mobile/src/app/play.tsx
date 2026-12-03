@@ -1,19 +1,31 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, Text, View } from "react-native";
+import {
+  Alert,
+  BackHandler,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { GameError, LEVELS } from "@accident/game-core";
 import type { GuessRecord } from "@accident/game-core";
 
 import {
-  ActionButton,
-  CodeKeypad,
-  GuessHistory,
-  Page,
-  PageTitle,
-  Panel,
-} from "../components/game-ui";
+  AppHeader,
+  CodeSlots,
+  DigitKeypad,
+  GuessBoard,
+  IconButton,
+  PrimaryButton,
+  ScreenShell,
+  UtilityKey,
+} from "../components/ui";
 import { useLocalStore } from "../features/local/local-store-provider";
+import { colors, radius, space, tabular } from "../theme";
+
+type BoardView = "you" | "rival";
 
 export default function PlayScreen() {
   const router = useRouter();
@@ -21,6 +33,8 @@ export default function PlayScreen() {
   const [guess, setGuess] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<BoardView>("you");
+  const [notesOpen, setNotesOpen] = useState(false);
   const data = snapshot.data;
   const match = data?.activeMatch;
   const level = match
@@ -49,20 +63,30 @@ export default function PlayScreen() {
     }
   }, [match, router]);
 
+  // Android back leaves the arena for Home; the match stays resumable.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        router.replace("/");
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [router]);
+
   if (!data || !match || !level || match.status !== "playing") {
     return null;
   }
 
   const activeLevel = level;
-  const activePlayerGuesses = playerGuesses;
-  const activeBotGuesses = botGuesses;
-  const alreadyGuessed = activePlayerGuesses.some(
-    (record) => record.code === guess,
-  );
-  const attemptsRemaining = activeLevel.soloPar - activePlayerGuesses.length;
+  const controlled = match.mode === "controlled";
+  const alreadyGuessed = playerGuesses.some((record) => record.code === guess);
+  const complete = guess.length === activeLevel.length;
+  const lastBot = botGuesses[botGuesses.length - 1];
 
   async function submit(): Promise<void> {
-    if (submitting || guess.length !== activeLevel.length || alreadyGuessed) {
+    if (submitting || !complete || alreadyGuessed) {
       return;
     }
     setSubmitting(true);
@@ -78,7 +102,7 @@ export default function PlayScreen() {
       setError(
         submitError instanceof GameError &&
           submitError.code === "DUPLICATE_GUESS"
-          ? "You already tried that code. Choose a different one."
+          ? "You already tried that code."
           : "Your guess could not be saved. Please try again.",
       );
     } finally {
@@ -92,14 +116,14 @@ export default function PlayScreen() {
       await store.toggleScratchpad(symbol);
     } catch (markError) {
       console.error("Unable to update scratchpad", markError);
-      setError("The scratchpad mark could not be saved.");
+      setError("The note could not be saved.");
     }
   }
 
   function confirmQuit(): void {
     Alert.alert(
       "Leave this match?",
-      "This match will be marked abandoned and will not count as a win or loss.",
+      "It will be marked abandoned and won't count as a win or loss. To pause instead, use the back arrow.",
       [
         { text: "Keep playing", style: "cancel" },
         {
@@ -121,159 +145,233 @@ export default function PlayScreen() {
     );
   }
 
+  const roundLabel = `${controlled ? "Round" : "Attempt"} ${
+    playerGuesses.length + 1
+  }/${activeLevel.soloPar}`;
+
   return (
-    <Page>
-      <PageTitle
-        title={`${activeLevel.label} · ${
-          match.mode === "controlled" ? "Controlled duel" : "Beat the benchmark"
-        }`}
-        subtitle={
-          match.mode === "controlled"
-            ? `Solve the computer's fixed code before the bot reaches your locked secret on round ${activeLevel.soloPar}. Both clues are scored truthfully.`
-            : `Solve the fixed code in ${activeLevel.soloPar} guesses or fewer. No opponent guesses are shown.`
+    <ScreenShell scroll={false}>
+      <AppHeader
+        title={`${activeLevel.label} · ${roundLabel}`}
+        backLabel="Pause and go home"
+        onBack={() => router.replace("/")}
+        right={
+          <View style={styles.headerRight}>
+            <IconButton
+              glyph="?"
+              label="How to play"
+              onPress={() => router.push("/tutorial")}
+            />
+            <IconButton
+              glyph="✕"
+              label="Leave match"
+              onPress={confirmQuit}
+              disabled={submitting}
+            />
+          </View>
         }
       />
-      <Panel>
-        <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-          {match.mode === "controlled" ? "Round" : "Attempt"}{" "}
-          {activePlayerGuesses.length + 1} of {activeLevel.soloPar}
-        </Text>
-        <Text>
-          {attemptsRemaining} {attemptsRemaining === 1 ? "guess" : "guesses"}{" "}
-          remaining.
-          {match.mode === "controlled"
-            ? " The bot's first exact guess is scheduled for the target round."
-            : " A correct guess before par is a win; at par it is a draw."}
-        </Text>
-      </Panel>
 
-      <Panel>
-        <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-          Your guess
-        </Text>
-        <Text
-          accessibilityLabel={`Current code: ${[...guess].join(" ") || "empty"}`}
-          style={{
-            color: "#20251d",
-            fontSize: 26,
-            fontWeight: "800",
-            letterSpacing: 8,
-            textAlign: "center",
-          }}
-        >
-          {guess.padEnd(activeLevel.length, "·")}
-        </Text>
-        <CodeKeypad
-          alphabet={activeLevel.alphabet}
-          value={guess}
-          onChange={setGuess}
-          disabled={submitting || guess.length >= activeLevel.length}
-        />
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Remove last symbol"
-            onPress={() => setGuess((value) => value.slice(0, -1))}
-            disabled={submitting || guess.length === 0}
-            style={{ padding: 10, opacity: guess.length === 0 ? 0.45 : 1 }}
-          >
-            <Text style={{ color: "#40533b", fontWeight: "700" }}>
-              Backspace
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Clear current guess"
-            onPress={() => setGuess("")}
-            disabled={submitting || guess.length === 0}
-            style={{ padding: 10, opacity: guess.length === 0 ? 0.45 : 1 }}
-          >
-            <Text style={{ color: "#40533b", fontWeight: "700" }}>Clear</Text>
-          </Pressable>
+      {controlled ? (
+        <View style={styles.segment} accessibilityRole="tablist">
+          {(
+            [
+              ["you", "You"],
+              ["rival", "Computer"],
+            ] as const
+          ).map(([key, label]) => (
+            <Pressable
+              key={key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: view === key }}
+              accessibilityLabel={
+                key === "you" ? "Your guesses" : "Computer's guesses"
+              }
+              onPress={() => setView(key)}
+              style={[styles.segmentItem, view === key && styles.segmentActive]}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  view === key && { color: colors.onInk },
+                ]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          ))}
         </View>
+      ) : null}
+      <Text style={styles.status} accessibilityLiveRegion="polite">
+        {controlled
+          ? lastBot
+            ? `Computer's last guess: ${lastBot.clue.dead} Dead · ${lastBot.clue.injured} Injured`
+            : "Computer is waiting for your first guess."
+          : "Solve the fixed code before the benchmark."}
+      </Text>
+
+      <GuessBoard
+        guesses={view === "you" ? playerGuesses : botGuesses}
+        emptyText={
+          view === "you" ? "Make your first guess." : "No computer guesses yet."
+        }
+      />
+
+      <View style={styles.dock}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: notesOpen }}
+          accessibilityLabel="Notes"
+          onPress={() => setNotesOpen((open) => !open)}
+          style={styles.notesToggle}
+        >
+          <Text style={styles.notesToggleText}>
+            Notes {notesOpen ? "▾" : "▸"}
+          </Text>
+        </Pressable>
+        {notesOpen ? (
+          <View style={styles.notes}>
+            {[...activeLevel.alphabet].map((symbol) => {
+              const mark = match.scratchpad[symbol];
+              return (
+                <Pressable
+                  key={symbol}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${symbol}: ${
+                    mark === "possible"
+                      ? "possible"
+                      : mark === "eliminated"
+                        ? "eliminated"
+                        : "no note"
+                  }. Tap to change.`}
+                  onPress={() => void toggleMark(symbol)}
+                  style={[
+                    styles.note,
+                    mark === "possible" && styles.notePossible,
+                    mark === "eliminated" && styles.noteEliminated,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.noteText,
+                      tabular,
+                      mark === "eliminated" && {
+                        textDecorationLine: "line-through",
+                        color: colors.mutedText,
+                      },
+                    ]}
+                  >
+                    {symbol}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
         {alreadyGuessed ? (
-          <Text accessibilityRole="alert" style={{ color: "#a12622" }}>
+          <Text accessibilityRole="alert" style={styles.error}>
             You already tried that code.
           </Text>
-        ) : null}
-        <ActionButton
-          title={submitting ? "Saving guess…" : "Submit guess"}
-          onPress={() => void submit()}
-          disabled={
-            submitting || guess.length !== activeLevel.length || alreadyGuessed
-          }
-        />
-      </Panel>
-
-      <Panel>
-        <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-          Scratchpad
-        </Text>
-        <Text>
-          Tap a digit to cycle between Neutral, Possible, and Eliminated.
-        </Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {[...activeLevel.alphabet].map((symbol) => {
-            const mark = match.scratchpad[symbol] ?? "neutral";
-            return (
-              <Pressable
-                key={symbol}
-                accessibilityRole="button"
-                accessibilityLabel={`${symbol}: ${mark}. Change scratchpad mark.`}
-                onPress={() => void toggleMark(symbol)}
-                style={{
-                  backgroundColor:
-                    mark === "possible"
-                      ? "#dce9d5"
-                      : mark === "eliminated"
-                        ? "#f2d9d4"
-                        : "#f5f2eb",
-                  borderRadius: 8,
-                  minWidth: 48,
-                  padding: 9,
-                }}
-              >
-                <Text
-                  style={{
-                    color: "#20251d",
-                    fontSize: 15,
-                    fontWeight: "700",
-                    textAlign: "center",
-                  }}
-                >
-                  {symbol}: {mark}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Panel>
-
-      <Panel>
-        <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-          Guess history
-        </Text>
-        <GuessHistory guesses={activePlayerGuesses} />
-      </Panel>
-      {match.mode === "controlled" ? (
-        <Panel>
-          <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-            Bot's guesses
+        ) : error ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
           </Text>
-          <GuessHistory guesses={activeBotGuesses} />
-        </Panel>
-      ) : null}
-      <ActionButton
-        title="Quit match"
-        onPress={confirmQuit}
-        disabled={submitting}
-        secondary
-      />
-      {error ? (
-        <Text accessibilityRole="alert" style={{ color: "#a12622" }}>
-          {error}
-        </Text>
-      ) : null}
-    </Page>
+        ) : null}
+
+        <CodeSlots
+          length={activeLevel.length}
+          value={guess}
+          label="Current guess"
+        />
+        <DigitKeypad
+          alphabet={activeLevel.alphabet}
+          value={guess}
+          showUtility={false}
+          full={complete}
+          disabled={submitting}
+          onSymbol={(symbol) => setGuess((value) => value + symbol)}
+          onBackspace={() => setGuess((value) => value.slice(0, -1))}
+          onClear={() => setGuess("")}
+        />
+        <View style={styles.actionRow}>
+          <UtilityKey
+            label="Clear"
+            accessibilityLabel="Clear"
+            onPress={() => setGuess("")}
+            disabled={submitting || guess.length === 0}
+          />
+          <UtilityKey
+            label="⌫"
+            accessibilityLabel="Delete last"
+            onPress={() => setGuess((value) => value.slice(0, -1))}
+            disabled={submitting || guess.length === 0}
+          />
+          <View style={styles.guessButton}>
+            <PrimaryButton
+              title={submitting ? "Saving…" : "Guess"}
+              onPress={() => void submit()}
+              disabled={submitting || !complete || alreadyGuessed}
+            />
+          </View>
+        </View>
+      </View>
+    </ScreenShell>
   );
 }
+
+const styles = StyleSheet.create({
+  headerRight: { flexDirection: "row" },
+  segment: {
+    alignSelf: "center",
+    backgroundColor: colors.disabledBg,
+    borderRadius: radius.button,
+    flexDirection: "row",
+    padding: 3,
+  },
+  segmentItem: {
+    alignItems: "center",
+    borderRadius: radius.button - 3,
+    justifyContent: "center",
+    minHeight: 40,
+    minWidth: 104,
+    paddingHorizontal: space.lg,
+  },
+  segmentActive: { backgroundColor: colors.ink },
+  segmentText: { color: colors.ink, fontSize: 15, fontWeight: "700" },
+  status: {
+    color: colors.mutedText,
+    fontSize: 14,
+    paddingVertical: space.sm,
+    textAlign: "center",
+  },
+  dock: { gap: space.sm, paddingBottom: space.sm },
+  notesToggle: {
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 36,
+  },
+  notesToggleText: { color: colors.mutedText, fontSize: 14, fontWeight: "600" },
+  notes: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  note: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.tile,
+    borderWidth: 1,
+    height: 40,
+    justifyContent: "center",
+    width: 40,
+  },
+  notePossible: { backgroundColor: colors.winBg, borderColor: colors.winFg },
+  noteEliminated: { backgroundColor: colors.disabledBg },
+  noteText: { color: colors.ink, fontSize: 18, fontWeight: "700" },
+  error: {
+    color: colors.exactFg,
+    fontSize: 14,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  actionRow: { flexDirection: "row", gap: space.sm },
+  guessButton: { flex: 3 },
+});
