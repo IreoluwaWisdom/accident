@@ -11,7 +11,7 @@ services:
     # `starter` or higher for real players; `free` is fine for a smoke test.
     plan: starter
     autoDeployTrigger: "off"
-    buildCommand: npm ci --workspace @accident/api --include-workspace-root
+    buildCommand: npm ci --workspace @accident/api --workspace @accident/contracts --workspace @accident/game-core --include-workspace-root
     startCommand: npm run start --workspace @accident/api
     healthCheckPath: /health
     envVars:
