@@ -686,22 +686,27 @@ export default function FriendRoomScreen() {
     const submitted = snapshot.self.submittedThisRound;
     const opponentIn = snapshot.opponent.submittedThisRound;
     const finalRound = snapshot.round >= snapshot.maxRounds;
+    const idleLines = [
+      "Your friend is working on your code.",
+      "Outthink them.",
+      "One of you is about to slip.",
+    ] as const;
     const tensionCaption =
       !submitted && opponentIn
-        ? "Your friend has locked in. Your move."
+        ? "Your friend has already locked in."
         : submitted && !opponentIn
-          ? "Guess sent. Waiting for your friend."
+          ? "Locked in. Your friend is still thinking…"
           : submitted && opponentIn
             ? "Both locked in. Revealing…"
             : finalRound
-              ? "Final round. No more chances."
-              : "Both guesses are revealed together.";
+              ? "Last chance for both of you."
+              : (idleLines[snapshot.round % idleLines.length] ?? idleLines[0]);
     const tensionHot = (!submitted && opponentIn) || finalRound;
     return (
       <ScreenShell scroll={false}>
         {leaveSheet}
         <AppHeader
-          title={`${levelName(level.id)} · Round ${snapshot.round}/${snapshot.maxRounds}`}
+          title={`${levelName(level.id)} · Round ${snapshot.round}`}
           onBack={() => router.replace("/")}
           backLabel="Back to home. The match stays open."
           right={leaveButton}
@@ -715,6 +720,7 @@ export default function FriendRoomScreen() {
           done={snapshot.resolvedRounds.length}
           last={lastOpponent}
           compact={compact}
+          showTrack={false}
         >
           <ReadyPills
             readyWord="locked in"

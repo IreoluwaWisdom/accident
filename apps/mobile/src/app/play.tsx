@@ -88,19 +88,24 @@ export default function PlayScreen() {
 
   const activeLevel = level;
   const controlled = match.mode === "controlled";
-  const alreadyGuessed = playerGuesses.some((record) => record.code === guess);
+  // Not while saving: the store updates before the draft is cleared.
+  const alreadyGuessed =
+    !submitting && playerGuesses.some((record) => record.code === guess);
   const complete = guess.length === activeLevel.length;
   const lastBot = botGuesses[botGuesses.length - 1];
   const round = playerGuesses.length + 1;
   const finalRound = round >= activeLevel.soloPar;
   const guessesLeft = Math.max(activeLevel.soloPar - round, 0);
-  const hot = guessesLeft <= 2;
+  const progress = playerGuesses.length / activeLevel.soloPar;
   const closing =
     lastBot !== undefined && lastBot.clue.dead >= activeLevel.length - 1;
-  const tensionCaption = finalRound
-    ? "Final round. Crack it now for a draw."
-    : controlled
-      ? `${guessesLeft} ${guessesLeft === 1 ? "guess" : "guesses"} left to beat the computer`
+  const hot = controlled
+    ? finalRound || progress >= 0.5 || closing
+    : guessesLeft <= 2;
+  const tensionCaption = controlled
+    ? computerLine(round, progress, finalRound, closing)
+    : finalRound
+      ? "Final guess. Make it count."
       : `Par ${activeLevel.soloPar} · ${guessesLeft} ${guessesLeft === 1 ? "guess" : "guesses"} left`;
 
   async function submit(): Promise<void> {
@@ -165,9 +170,10 @@ export default function PlayScreen() {
       .finally(() => setSubmitting(false));
   }
 
-  const roundLabel = `${controlled ? "Round" : "Attempt"} ${
-    playerGuesses.length + 1
-  }/${activeLevel.soloPar}`;
+  // Against the computer the target round stays hidden; benchmark shows par.
+  const roundLabel = controlled
+    ? `Round ${playerGuesses.length + 1}`
+    : `Attempt ${playerGuesses.length + 1}/${activeLevel.soloPar}`;
 
   return (
     <ScreenShell scroll={false}>
@@ -211,6 +217,7 @@ export default function PlayScreen() {
         last={controlled ? lastBot : undefined}
         closing={closing}
         compact={compact}
+        showTrack={!controlled}
       />
       {controlled ? (
         <SegmentedControl
@@ -366,3 +373,60 @@ const styles = StyleSheet.create({
   actionRow: { flexDirection: "row", gap: space.sm },
   guessButton: { flex: 3 },
 });
+
+/** Uncertain, non-numeric lines. Varied by round so they don't repeat. */
+function computerLine(
+  round: number,
+  progress: number,
+  finalRound: boolean,
+  closing: boolean,
+): string {
+  if (finalRound) {
+    return "Now or never.";
+  }
+  if (closing) {
+    return pick(
+      [
+        "It's close. Very close.",
+        "The computer can almost taste it.",
+        "One good guess and it's over.",
+      ],
+      round,
+    );
+  }
+  if (round === 1) {
+    return "The computer is already working on your code.";
+  }
+  if (progress < 0.4) {
+    return pick(
+      [
+        "The computer has a theory.",
+        "It's narrowing things down.",
+        "Don't get comfortable.",
+      ],
+      round,
+    );
+  }
+  if (progress < 0.7) {
+    return pick(
+      [
+        "It's circling your code.",
+        "That didn't slow it down.",
+        "The computer is getting uncomfortably close.",
+      ],
+      round,
+    );
+  }
+  return pick(
+    [
+      "It could land any moment.",
+      "Any guess could be its last.",
+      "The computer is almost there.",
+    ],
+    round,
+  );
+}
+
+function pick(lines: readonly string[], seed: number): string {
+  return lines[seed % lines.length] ?? lines[0] ?? "";
+}

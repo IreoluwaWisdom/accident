@@ -740,8 +740,10 @@ export function RivalStrip({
   last,
   closing = false,
   compact = false,
+  showTrack = true,
   children,
 }: Readonly<{
+  showTrack?: boolean;
   name: string;
   caption: string;
   hot?: boolean;
@@ -773,7 +775,7 @@ export function RivalStrip({
           {caption}
         </Text>
       </View>
-      <RoundTrack total={total} done={done} hot={hot} />
+      {showTrack ? <RoundTrack total={total} done={done} hot={hot} /> : null}
       {children}
       {last && !compact ? (
         <FadeIn key={done} duration={220} distance={6}>
