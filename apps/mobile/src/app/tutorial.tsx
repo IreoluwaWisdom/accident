@@ -8,8 +8,6 @@ import type { GuessRecord } from "@accident/game-core";
 import {
   AppHeader,
   ClueBadge,
-  CodeSlots,
-  DigitKeypad,
   GuessBoard,
   PrimaryButton,
   ScreenShell,
@@ -17,6 +15,8 @@ import {
   Tile,
   UtilityKey,
 } from "../components/ui";
+import { CodeEntry } from "../components/code-entry";
+import { useCodeDraft } from "../lib/code-draft";
 import { feedback } from "../lib/motion";
 import { useLocalStore } from "../features/local/local-store-provider";
 import { colors, space, type } from "../theme";
@@ -39,7 +39,7 @@ export default function TutorialScreen() {
   const { snapshot, store } = useLocalStore();
   const alreadyDone = snapshot.data?.tutorialCompleted === true;
   const [step, setStep] = useState<"learn" | "practice">("learn");
-  const [guess, setGuess] = useState("");
+  const draft = useCodeDraft(tutorialRules.length);
   const [tries, setTries] = useState<readonly GuessRecord[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +70,8 @@ export default function TutorialScreen() {
     }
   }
 
-  const repeated = tries.some((record) => record.code === guess);
+  const repeated =
+    draft.complete && tries.some((record) => record.code === draft.code);
   const solved = tries.some((record) => record.code === practiceSecret);
   const celebrated = useRef(false);
   useEffect(() => {
@@ -81,17 +82,17 @@ export default function TutorialScreen() {
   }, [solved]);
 
   function submitPractice(): void {
-    if (guess.length !== tutorialRules.length || repeated) {
+    if (!draft.complete || repeated) {
       return;
     }
     setTries((current) => [
       ...current,
       {
-        code: guess,
-        clue: scoreGuess(practiceSecret, guess, tutorialRules),
+        code: draft.code,
+        clue: scoreGuess(practiceSecret, draft.code, tutorialRules),
       },
     ]);
-    setGuess("");
+    draft.clear();
   }
 
   if (step === "learn") {
@@ -195,39 +196,30 @@ export default function TutorialScreen() {
               You already tried that code.
             </Text>
           ) : null}
-          <CodeSlots
-            length={tutorialRules.length}
-            value={guess}
+          <CodeEntry
+            draft={draft}
+            alphabet={tutorialRules.alphabet}
             label="Practice guess"
             invalid={repeated}
-          />
-          <DigitKeypad
-            alphabet={tutorialRules.alphabet}
-            value={guess}
-            showUtility={false}
-            full={guess.length >= tutorialRules.length}
-            onSymbol={(symbol) => setGuess((value) => value + symbol)}
-            onBackspace={() => setGuess((value) => value.slice(0, -1))}
-            onClear={() => setGuess("")}
           />
           <View style={styles.actionRow}>
             <UtilityKey
               label="Clear"
               accessibilityLabel="Clear"
-              onPress={() => setGuess("")}
-              disabled={guess.length === 0}
+              onPress={draft.clear}
+              disabled={draft.isEmpty}
             />
             <UtilityKey
               label="⌫"
               accessibilityLabel="Delete last"
-              onPress={() => setGuess((value) => value.slice(0, -1))}
-              disabled={guess.length === 0}
+              onPress={draft.backspace}
+              disabled={draft.isEmpty}
             />
             <View style={styles.guessButton}>
               <PrimaryButton
                 title="Guess"
                 onPress={submitPractice}
-                disabled={guess.length !== tutorialRules.length || repeated}
+                disabled={!draft.complete || repeated}
               />
             </View>
           </View>

@@ -16,7 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import type { GuessRecord } from "@accident/game-core";
 
-import { feedback, FadeIn, usePop, useShake } from "../lib/motion";
+import { feedback, FadeIn, usePop } from "../lib/motion";
 import { colors, radius, space, tabular, type } from "../theme";
 
 /* ------------------------------------------------------------------ */
@@ -296,59 +296,6 @@ export function Tile({
   );
 }
 
-/** The code being typed. The next empty slot is highlighted. */
-export function CodeSlots({
-  length,
-  value,
-  masked = false,
-  label,
-  invalid = false,
-}: Readonly<{
-  length: number;
-  value: string;
-  masked?: boolean;
-  label: string;
-  /** Shakes once (with a gentle haptic) each time this turns true. */
-  invalid?: boolean;
-}>) {
-  const shake = useShake(invalid);
-  useEffect(() => {
-    if (invalid) {
-      feedback.warn();
-    }
-  }, [invalid]);
-  const { width } = useWindowDimensions();
-  const size = width < 360 ? 52 : width < 420 ? 58 : 64;
-  const symbols = [...value];
-  return (
-    <Animated.View
-      accessible
-      accessibilityLabel={`${label}: ${
-        symbols.length === 0
-          ? "empty"
-          : masked
-            ? `${symbols.length} of ${length} entered, hidden`
-            : symbols.join(" ")
-      }`}
-      style={[styles.slots, { transform: [{ translateX: shake }] }]}
-    >
-      {Array.from({ length }, (_, index) => {
-        const symbol = symbols[index];
-        return (
-          <Tile
-            key={index}
-            size={size}
-            symbol={symbol === undefined ? "" : masked ? "•" : symbol}
-            active={index === symbols.length && symbols.length < length}
-          />
-        );
-      })}
-    </Animated.View>
-  );
-}
-
-const KEYS_PER_ROW = 5;
-
 export function UtilityKey({
   label,
   accessibilityLabel,
@@ -384,90 +331,6 @@ export function UtilityKey({
         {label}
       </Text>
     </Pressable>
-  );
-}
-
-export function DigitKeypad({
-  alphabet,
-  value,
-  onSymbol,
-  onBackspace,
-  onClear,
-  disabled = false,
-  full = false,
-  showUtility = true,
-}: Readonly<{
-  showUtility?: boolean;
-  alphabet: string;
-  value: string;
-  onSymbol: (symbol: string) => void;
-  onBackspace: () => void;
-  onClear: () => void;
-  disabled?: boolean;
-  /** True when the code already has every slot filled. */
-  full?: boolean;
-}>) {
-  const symbols = [...alphabet];
-  const rows: string[][] = [];
-  for (let index = 0; index < symbols.length; index += KEYS_PER_ROW) {
-    rows.push(symbols.slice(index, index + KEYS_PER_ROW));
-  }
-  const empty = value.length === 0;
-  return (
-    <View style={styles.keypad} accessibilityLabel="Keypad">
-      {rows.map((row, rowIndex) => (
-        <View key={rowIndex} style={styles.keyRow}>
-          {row.map((symbol) => {
-            const unavailable = disabled || full || value.includes(symbol);
-            return (
-              <Pressable
-                key={symbol}
-                accessibilityRole="button"
-                accessibilityLabel={symbol}
-                accessibilityState={{ disabled: unavailable }}
-                disabled={unavailable}
-                onPress={() => {
-                  feedback.tap();
-                  onSymbol(symbol);
-                }}
-                style={({ pressed }) => [
-                  styles.key,
-                  unavailable && styles.keyDisabled,
-                  pressed && !unavailable && styles.keyPressed,
-                ]}
-              >
-                <Text
-                  maxFontSizeMultiplier={1.3}
-                  style={[
-                    styles.keyText,
-                    tabular,
-                    unavailable && { color: colors.disabledFg },
-                  ]}
-                >
-                  {symbol}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-      {showUtility ? (
-        <View style={styles.keyRow}>
-          <UtilityKey
-            label="Clear"
-            accessibilityLabel="Clear"
-            onPress={onClear}
-            disabled={disabled || empty}
-          />
-          <UtilityKey
-            label="⌫"
-            accessibilityLabel="Delete last"
-            onPress={onBackspace}
-            disabled={disabled || empty}
-          />
-        </View>
-      ) : null}
-    </View>
   );
 }
 

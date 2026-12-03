@@ -20,8 +20,6 @@ import {
   AppHeader,
   ConfirmSheet,
   ConnectionBanner,
-  CodeSlots,
-  DigitKeypad,
   GuessBoard,
   IconButton,
   PrimaryButton,
@@ -35,6 +33,8 @@ import {
   Tile,
   UtilityKey,
 } from "../../components/ui";
+import { CodeEntry } from "../../components/code-entry";
+import { useCodeDraft } from "../../lib/code-draft";
 import { feedback as haptic, FadeIn } from "../../lib/motion";
 import { colors, radius, space, type } from "../../theme";
 import { FriendAuthError } from "./auth";
@@ -63,8 +63,6 @@ export default function FriendRoomScreen() {
     null,
   );
   const [pendingLoaded, setPendingLoaded] = useState(false);
-  const [secretDraft, setSecretDraft] = useState("");
-  const [guessDraft, setGuessDraft] = useState("");
   const { height: windowHeight } = useWindowDimensions();
   const compact = windowHeight < 700;
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -207,6 +205,8 @@ export default function FriendRoomScreen() {
     () => LEVELS.find((candidate) => candidate.id === snapshot?.rulesId),
     [snapshot?.rulesId],
   );
+  const secretDraft = useCodeDraft(level?.length ?? 4);
+  const guessDraft = useCodeDraft(level?.length ?? 4);
   const isPending = pendingAction !== null;
   const canMutate =
     !loading &&
@@ -215,7 +215,9 @@ export default function FriendRoomScreen() {
     !isPending &&
     appState === "active" &&
     snapshot !== null;
-  const validSecret = Boolean(level && isValidCode(secretDraft, level));
+  const validSecret = Boolean(
+    level && secretDraft.complete && isValidCode(secretDraft.code, level),
+  );
   const finalStatus = snapshot?.status;
   const finalOutcome = snapshot?.result?.outcome;
   const finalWinner = snapshot?.result?.winnerSlot;
@@ -293,9 +295,9 @@ export default function FriendRoomScreen() {
     }
     return { own, opponent } as const;
   }, [snapshot]);
-  const repeatedGuess = resolvedHistory.own.some(
-    (record) => record.code === guessDraft,
-  );
+  const repeatedGuess =
+    guessDraft.complete &&
+    resolvedHistory.own.some((record) => record.code === guessDraft.code);
 
   async function runMutation(
     operation: () => Promise<RoomSnapshot>,
@@ -337,10 +339,10 @@ export default function FriendRoomScreen() {
       return;
     }
     void runMutation(
-      () => getFriendRoomApi().lockSecret(activeRoomId, secretDraft),
+      () => getFriendRoomApi().lockSecret(activeRoomId, secretDraft.code),
       () => {
         haptic.confirm();
-        setSecretDraft("");
+        secretDraft.clear();
       },
     );
   }
@@ -350,7 +352,8 @@ export default function FriendRoomScreen() {
       !activeRoomId ||
       !level ||
       !snapshot ||
-      !isValidCode(guessDraft, level) ||
+      !guessDraft.complete ||
+      !isValidCode(guessDraft.code, level) ||
       repeatedGuess ||
       snapshot.self.submittedThisRound
     ) {
@@ -360,12 +363,12 @@ export default function FriendRoomScreen() {
       () =>
         getFriendRoomApi().submitGuess(
           activeRoomId,
-          guessDraft,
+          guessDraft.code,
           snapshot.round,
         ),
       () => {
         haptic.confirm();
-        setGuessDraft("");
+        guessDraft.clear();
       },
     );
   }
@@ -512,10 +515,9 @@ export default function FriendRoomScreen() {
     canMutate &&
     playing &&
     !snapshot.self.submittedThisRound &&
-    isValidCode(guessDraft, level) &&
+    guessDraft.complete &&
+    isValidCode(guessDraft.code, level) &&
     !repeatedGuess;
-  const guessComplete = guessDraft.length === level.length;
-  const secretComplete = secretDraft.length === level.length;
   const ownSlotReady = snapshot.self.ready;
   const readyItems = [
     { label: "You", ready: ownSlotReady },
@@ -783,34 +785,25 @@ export default function FriendRoomScreen() {
                   You already tried that code.
                 </Text>
               ) : null}
-              <CodeSlots
-                length={level.length}
-                value={guessDraft}
+              <CodeEntry
+                draft={guessDraft}
+                alphabet={level.alphabet}
                 label="Current guess"
                 invalid={repeatedGuess}
-              />
-              <DigitKeypad
-                alphabet={level.alphabet}
-                value={guessDraft}
-                showUtility={false}
-                full={guessComplete}
                 disabled={!canMutate}
-                onSymbol={(symbol) => setGuessDraft((value) => value + symbol)}
-                onBackspace={() => setGuessDraft((value) => value.slice(0, -1))}
-                onClear={() => setGuessDraft("")}
               />
               <View style={styles.actionRow}>
                 <UtilityKey
                   label="Clear"
                   accessibilityLabel="Clear"
-                  onPress={() => setGuessDraft("")}
-                  disabled={!canMutate || guessDraft.length === 0}
+                  onPress={guessDraft.clear}
+                  disabled={!canMutate || guessDraft.isEmpty}
                 />
                 <UtilityKey
                   label="⌫"
                   accessibilityLabel="Delete last"
-                  onPress={() => setGuessDraft((value) => value.slice(0, -1))}
-                  disabled={!canMutate || guessDraft.length === 0}
+                  onPress={guessDraft.backspace}
+                  disabled={!canMutate || guessDraft.isEmpty}
                 />
                 <View style={styles.guessButton}>
                   <PrimaryButton
@@ -846,36 +839,28 @@ export default function FriendRoomScreen() {
           Your friend must crack it. Use different digits. It locks once
           submitted.
         </Text>
-        <View style={styles.slots}>
-          <CodeSlots
-            length={level.length}
-            value={secretDraft}
-            masked={!showOwnSecret}
-            label="Your secret"
-          />
-          <View style={styles.tileRow}>
-            <TextAction
-              title={showOwnSecret ? "Hide" : "Show"}
-              onPress={() => setShowOwnSecret((value) => !value)}
-            />
-            <TextAction
-              title="Random"
-              onPress={() => {
-                const generated = randomSecret(level.alphabet, level.length);
-                setSecretDraft(generated);
-              }}
-              disabled={!canMutate}
-            />
-          </View>
-        </View>
-        <DigitKeypad
+        <CodeEntry
+          draft={secretDraft}
           alphabet={level.alphabet}
-          value={secretDraft}
-          full={secretComplete}
+          label="Your secret"
+          masked={!showOwnSecret}
           disabled={!canMutate}
-          onSymbol={(symbol) => setSecretDraft((value) => value + symbol)}
-          onBackspace={() => setSecretDraft((value) => value.slice(0, -1))}
-          onClear={() => setSecretDraft("")}
+          showUtility
+          between={
+            <View style={styles.tileRow}>
+              <TextAction
+                title={showOwnSecret ? "Hide" : "Show"}
+                onPress={() => setShowOwnSecret((value) => !value)}
+              />
+              <TextAction
+                title="Random"
+                onPress={() =>
+                  secretDraft.setAll(randomSecret(level.alphabet, level.length))
+                }
+                disabled={!canMutate}
+              />
+            </View>
+          }
         />
         <Text style={styles.metaCenter}>Never use a real PIN or password.</Text>
         {feedback}

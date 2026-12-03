@@ -8,8 +8,6 @@ import { SolverError } from "@accident/solver";
 import { Page, PageTitle, ActionButton } from "../components/game-ui";
 import {
   AppHeader,
-  CodeSlots,
-  DigitKeypad,
   IconButton,
   PrimaryButton,
   ScreenShell,
@@ -17,6 +15,8 @@ import {
   TextAction,
 } from "../components/ui";
 import { colors, space, type } from "../theme";
+import { CodeEntry } from "../components/code-entry";
+import { useCodeDraft } from "../lib/code-draft";
 import { useLocalStore } from "../features/local/local-store-provider";
 
 export default function SetupScreen() {
@@ -30,11 +30,12 @@ export default function SetupScreen() {
       candidate.id === rulesId && candidate.progression === "standard",
   );
   const { store } = useLocalStore();
-  const [secret, setSecret] = useState("");
   const [showSecret, setShowSecret] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [benchmarkAvailable, setBenchmarkAvailable] = useState(false);
+
+  const draft = useCodeDraft(level?.length ?? 4);
 
   if (!level) {
     return (
@@ -49,11 +50,11 @@ export default function SetupScreen() {
   }
 
   const activeLevel = level;
-  const validSecret = isValidCode(secret, activeLevel);
+  const validSecret = draft.complete && isValidCode(draft.code, activeLevel);
 
   function chooseRandomSecret(): void {
     try {
-      setSecret(store.generateRandomCode(activeLevel.id));
+      draft.setAll(store.generateRandomCode(activeLevel.id));
       setError(null);
     } catch (randomError) {
       console.error("Unable to generate a human secret", randomError);
@@ -69,7 +70,7 @@ export default function SetupScreen() {
     setError(null);
     setBenchmarkAvailable(false);
     try {
-      await store.startControlled(activeLevel.id, secret);
+      await store.startControlled(activeLevel.id, draft.code);
       router.replace("/play");
     } catch (startError) {
       console.error("Unable to create certified controlled duel", startError);
@@ -123,35 +124,27 @@ export default function SetupScreen() {
         Your opponent must crack it. Use different digits.
       </Text>
 
-      <View style={styles.slots}>
-        <CodeSlots
-          length={activeLevel.length}
-          value={secret}
-          masked={!showSecret}
-          label="Your secret"
-        />
-        <View style={styles.row}>
-          <TextAction
-            title={showSecret ? "Hide" : "Show"}
-            onPress={() => setShowSecret((visible) => !visible)}
-            disabled={starting}
-          />
-          <TextAction
-            title="Random"
-            onPress={chooseRandomSecret}
-            disabled={starting}
-          />
-        </View>
-      </View>
-
-      <DigitKeypad
+      <CodeEntry
+        draft={draft}
         alphabet={activeLevel.alphabet}
-        value={secret}
-        full={secret.length >= activeLevel.length}
+        label="Your secret"
+        masked={!showSecret}
         disabled={starting}
-        onSymbol={(symbol) => setSecret((value) => value + symbol)}
-        onBackspace={() => setSecret((value) => value.slice(0, -1))}
-        onClear={() => setSecret("")}
+        showUtility
+        between={
+          <View style={styles.row}>
+            <TextAction
+              title={showSecret ? "Hide" : "Show"}
+              onPress={() => setShowSecret((visible) => !visible)}
+              disabled={starting}
+            />
+            <TextAction
+              title="Random"
+              onPress={chooseRandomSecret}
+              disabled={starting}
+            />
+          </View>
+        }
       />
 
       <Text style={styles.note}>
@@ -196,7 +189,7 @@ const styles = StyleSheet.create({
     marginTop: space.xs,
   },
   slots: { alignItems: "center", gap: space.xs, marginBottom: space.lg },
-  row: { flexDirection: "row", gap: space.xl },
+  row: { flexDirection: "row", gap: space.xl, justifyContent: "center" },
   note: {
     color: colors.mutedText,
     fontSize: 13,

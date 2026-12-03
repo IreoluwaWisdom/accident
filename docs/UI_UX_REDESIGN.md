@@ -37,6 +37,15 @@ Spec: `Accident_UI_UX_Design_Brief.md`. Game rules, solver, store and API are un
 - Solo results state the round on which the computer cracked your code.
 - Nothing is delayed or faked: all values come from results already revealed by the engine or the server, and input is never blocked.
 
+## Drag to place
+
+- `src/lib/code-draft.ts`: a code is now a row of slots that may have gaps (`useCodeDraft`). Pure operations (place, move/swap, remove, backspace, tap-append) are unit tested in `tests/code-draft.test.ts`.
+- `src/components/code-entry.tsx` replaces the old slots + keypad in every code-entry screen (setup, solo arena, tutorial practice, friend secret and guess).
+- Tap a digit: fills the selected empty slot, otherwise the first empty one. Tap an empty slot to choose it; tap a filled slot to clear it.
+- Drag a digit from the keypad onto any slot (replaces what was there); drag between slots to move or swap; drag a placed digit back onto the keypad to remove it. A floating digit follows the finger, the slot under it highlights, with light haptics.
+- Built on React Native's `PanResponder` (no new dependency). The gesture claims the touch on keys and filled slots, so touching the keypad does not scroll the page. Screen readers use the standard "activate" action instead of dragging.
+- Not yet checked on a physical device; check Android scrolling conflicts and the drop targets on the smallest screen.
+
 ## Not yet done
 
 - Friend flow has only been type-checked and exported, not run against staging or on two devices.

@@ -47,7 +47,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
-    "test": "tsx --test tests/local-store.test.ts tests/friends.test.ts"
+    "test": "tsx --test tests/local-store.test.ts tests/friends.test.ts tests/code-draft.test.ts"
   },
   "private": true
 }

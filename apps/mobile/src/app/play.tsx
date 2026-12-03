@@ -15,8 +15,6 @@ import type { GuessRecord } from "@accident/game-core";
 import {
   AppHeader,
   ConfirmSheet,
-  CodeSlots,
-  DigitKeypad,
   GuessBoard,
   IconButton,
   PrimaryButton,
@@ -26,6 +24,8 @@ import {
   UtilityKey,
 } from "../components/ui";
 import { feedback } from "../lib/motion";
+import { CodeEntry } from "../components/code-entry";
+import { useCodeDraft } from "../lib/code-draft";
 import { useLocalStore } from "../features/local/local-store-provider";
 import { colors, radius, space, tabular } from "../theme";
 
@@ -34,7 +34,6 @@ type BoardView = "you" | "rival";
 export default function PlayScreen() {
   const router = useRouter();
   const { snapshot, store } = useLocalStore();
-  const [guess, setGuess] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<BoardView>("you");
@@ -47,6 +46,7 @@ export default function PlayScreen() {
   const level = match
     ? LEVELS.find((candidate) => candidate.id === match.rulesId)
     : undefined;
+  const draft = useCodeDraft(level?.length ?? 4);
   const playerGuesses: readonly GuessRecord[] =
     match?.mode === "controlled"
       ? match.rounds.map((round) => ({
@@ -89,9 +89,11 @@ export default function PlayScreen() {
   const activeLevel = level;
   const controlled = match.mode === "controlled";
   // Not while saving: the store updates before the draft is cleared.
+  const complete = draft.complete;
   const alreadyGuessed =
-    !submitting && playerGuesses.some((record) => record.code === guess);
-  const complete = guess.length === activeLevel.length;
+    !submitting &&
+    complete &&
+    playerGuesses.some((record) => record.code === draft.code);
   const lastBot = botGuesses[botGuesses.length - 1];
   const round = playerGuesses.length + 1;
   const finalRound = round >= activeLevel.soloPar;
@@ -115,7 +117,7 @@ export default function PlayScreen() {
     setSubmitting(true);
     setError(null);
     try {
-      const nextData = await store.submitGuess(guess);
+      const nextData = await store.submitGuess(draft.code);
       const nextMatch = nextData.activeMatch;
       const nextRound =
         nextMatch?.mode === "controlled"
@@ -126,7 +128,7 @@ export default function PlayScreen() {
       } else {
         feedback.confirm();
       }
-      setGuess("");
+      draft.clear();
       if (nextData.activeMatch?.status !== "playing") {
         router.replace("/results");
       }
@@ -299,34 +301,25 @@ export default function PlayScreen() {
           </Text>
         ) : null}
 
-        <CodeSlots
-          length={activeLevel.length}
-          value={guess}
+        <CodeEntry
+          draft={draft}
+          alphabet={activeLevel.alphabet}
           label="Current guess"
           invalid={alreadyGuessed}
-        />
-        <DigitKeypad
-          alphabet={activeLevel.alphabet}
-          value={guess}
-          showUtility={false}
-          full={complete}
           disabled={submitting}
-          onSymbol={(symbol) => setGuess((value) => value + symbol)}
-          onBackspace={() => setGuess((value) => value.slice(0, -1))}
-          onClear={() => setGuess("")}
         />
         <View style={styles.actionRow}>
           <UtilityKey
             label="Clear"
             accessibilityLabel="Clear"
-            onPress={() => setGuess("")}
-            disabled={submitting || guess.length === 0}
+            onPress={draft.clear}
+            disabled={submitting || draft.isEmpty}
           />
           <UtilityKey
             label="⌫"
             accessibilityLabel="Delete last"
-            onPress={() => setGuess((value) => value.slice(0, -1))}
-            disabled={submitting || guess.length === 0}
+            onPress={draft.backspace}
+            disabled={submitting || draft.isEmpty}
           />
           <View style={styles.guessButton}>
             <PrimaryButton
