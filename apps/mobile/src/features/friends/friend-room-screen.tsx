@@ -34,6 +34,7 @@ import {
   UtilityKey,
 } from "../../components/ui";
 import { CodeEntry } from "../../components/code-entry";
+import { CenteredLoader, LoadingDots, SyncBar } from "../../components/loaders";
 import { useCodeDraft } from "../../lib/code-draft";
 import { feedback as haptic, FadeIn } from "../../lib/motion";
 import { colors, radius, space, type } from "../../theme";
@@ -464,12 +465,7 @@ export default function FriendRoomScreen() {
     return (
       <ScreenShell>
         {headerBack}
-        <Text accessibilityRole="header" style={styles.heading}>
-          Reconnecting…
-        </Text>
-        <Text style={styles.body}>
-          Getting the latest room state before you play.
-        </Text>
+        <CenteredLoader label="Connecting to the room" />
       </ScreenShell>
     );
   }
@@ -488,9 +484,9 @@ export default function FriendRoomScreen() {
         ) : null}
         <View style={styles.actions}>
           <PrimaryButton
-            title={loading ? "Reconnecting…" : "Try again"}
+            title="Try again"
             onPress={() => void loadRoom()}
-            disabled={loading}
+            loading={loading}
           />
           <SecondaryButton
             title="Back to friend play"
@@ -530,13 +526,14 @@ export default function FriendRoomScreen() {
   const banner = pendingAction ? (
     <ConnectionBanner
       message="Your last move is still being confirmed."
-      actionLabel={busy ? "Checking…" : "Retry"}
+      actionLabel="Retry"
+      busy={busy}
       onAction={busy || loading || !pendingLoaded ? undefined : retryPending}
     />
   ) : connectionNotice ? (
-    <ConnectionBanner message="Reconnecting… your game is safe." />
+    <SyncBar label="Reconnecting. Your game is safe." />
   ) : !loading && !pendingLoaded && !error ? (
-    <ConnectionBanner message="Actions are paused until secure retry state is available." />
+    <SyncBar label="Securing your connection" />
   ) : null;
 
   const feedback = (
@@ -665,7 +662,8 @@ export default function FriendRoomScreen() {
         <View style={styles.actions}>
           {rematchable ? (
             <PrimaryButton
-              title={busy ? "Creating rematch…" : "Rematch"}
+              title="Rematch"
+              loading={busy}
               subtitle="Opens a new room to invite your friend again"
               onPress={startRematch}
               disabled={!canMutate}
@@ -771,6 +769,7 @@ export default function FriendRoomScreen() {
           {feedback}
           {submitted ? (
             <View style={styles.waitingCard} accessibilityLiveRegion="polite">
+              <LoadingDots label="Waiting for your friend" />
               <Text style={styles.waitingTitle}>Guess sent</Text>
               <Text style={styles.waitingText}>
                 {snapshot.opponent.submittedThisRound
@@ -807,7 +806,8 @@ export default function FriendRoomScreen() {
                 />
                 <View style={styles.guessButton}>
                   <PrimaryButton
-                    title={busy ? "Sending…" : "Guess"}
+                    title="Guess"
+                    loading={busy}
                     onPress={submitGuess}
                     disabled={!canGuess}
                   />
@@ -865,7 +865,8 @@ export default function FriendRoomScreen() {
         <Text style={styles.metaCenter}>Never use a real PIN or password.</Text>
         {feedback}
         <PrimaryButton
-          title={busy ? "Locking…" : "Lock my code"}
+          title="Lock my code"
+          loading={busy}
           onPress={lockSecret}
           disabled={!canMutate || !validSecret}
         />

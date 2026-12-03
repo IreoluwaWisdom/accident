@@ -158,7 +158,8 @@ export default function SetupScreen() {
       ) : null}
       <View style={styles.actions}>
         <PrimaryButton
-          title={starting ? "Locking…" : "Lock my code"}
+          title="Lock my code"
+          loading={starting}
           onPress={() => void beginControlledDuel()}
           disabled={!validSecret || starting}
         />

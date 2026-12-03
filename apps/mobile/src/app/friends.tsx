@@ -207,7 +207,8 @@ export default function FriendsScreen() {
       {pendingAction ? (
         <ConnectionBanner
           message="Your last request is still being confirmed."
-          actionLabel={busy ? "Checking…" : "Retry"}
+          actionLabel="Retry"
+          busy={busy}
           onAction={busy ? undefined : () => void retryPending()}
         />
       ) : null}
@@ -252,7 +253,8 @@ export default function FriendsScreen() {
             })}
           </View>
           <PrimaryButton
-            title={busy ? "Creating…" : "Create room"}
+            title="Create room"
+            loading={busy}
             onPress={() => void createRoom()}
             disabled={!canStart}
           />
@@ -280,7 +282,8 @@ export default function FriendsScreen() {
             value={roomCode}
           />
           <PrimaryButton
-            title={busy ? "Joining…" : "Join room"}
+            title="Join room"
+            loading={busy}
             onPress={() => void joinRoom()}
             disabled={!canStart || roomCode.length !== 6}
           />

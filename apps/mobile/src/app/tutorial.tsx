@@ -177,9 +177,8 @@ export default function TutorialScreen() {
       {solved ? (
         <View style={styles.actions}>
           <PrimaryButton
-            title={
-              saving ? "Saving…" : alreadyDone ? "Back to game" : "Let's play"
-            }
+            title={alreadyDone ? "Back to game" : "Let's play"}
+            loading={saving}
             onPress={() => void complete()}
             disabled={saving}
           />

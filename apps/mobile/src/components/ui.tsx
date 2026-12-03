@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { GuessRecord } from "@accident/game-core";
 
 import { feedback, FadeIn, usePop } from "../lib/motion";
+import { LoadingDots } from "./loaders";
 import { colors, radius, space, tabular, type } from "../theme";
 
 /* ------------------------------------------------------------------ */
@@ -135,6 +136,8 @@ type ButtonProps = Readonly<{
   subtitle?: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Shows animated dots instead of the label and ignores presses. */
+  loading?: boolean;
   accessibilityHint?: string;
 }>;
 
@@ -143,32 +146,40 @@ export function PrimaryButton({
   subtitle,
   onPress,
   disabled = false,
+  loading = false,
   accessibilityHint,
 }: ButtonProps) {
+  const inactive = disabled || loading;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         styles.buttonPrimary,
-        disabled && styles.buttonDisabled,
-        pressed && !disabled && styles.pressed,
+        disabled && !loading && styles.buttonDisabled,
+        pressed && !inactive && styles.pressed,
       ]}
     >
-      <Text
-        style={[
-          styles.buttonTitle,
-          { color: disabled ? colors.disabledFg : colors.onInk },
-        ]}
-      >
-        {title}
-      </Text>
-      {subtitle ? (
+      {loading ? (
+        <View style={styles.buttonLoading}>
+          <LoadingDots color={colors.onInk} label={`${title}, please wait`} />
+        </View>
+      ) : (
+        <Text
+          style={[
+            styles.buttonTitle,
+            { color: disabled ? colors.disabledFg : colors.onInk },
+          ]}
+        >
+          {title}
+        </Text>
+      )}
+      {subtitle && !loading ? (
         <Text
           style={[
             styles.buttonSubtitle,
@@ -190,25 +201,33 @@ export function SecondaryButton({
   subtitle,
   onPress,
   disabled = false,
+  loading = false,
   accessibilityHint,
 }: ButtonProps) {
+  const inactive = disabled || loading;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         styles.buttonSecondary,
-        disabled && { opacity: 0.45 },
-        pressed && !disabled && styles.pressed,
+        disabled && !loading && { opacity: 0.45 },
+        pressed && !inactive && styles.pressed,
       ]}
     >
-      <Text style={[styles.buttonTitle, { color: colors.ink }]}>{title}</Text>
-      {subtitle ? (
+      {loading ? (
+        <View style={styles.buttonLoading}>
+          <LoadingDots label={`${title}, please wait`} />
+        </View>
+      ) : (
+        <Text style={[styles.buttonTitle, { color: colors.ink }]}>{title}</Text>
+      )}
+      {subtitle && !loading ? (
         <Text style={[styles.buttonSubtitle, { color: colors.mutedText }]}>
           {subtitle}
         </Text>
@@ -444,10 +463,12 @@ export function ConnectionBanner({
   message,
   actionLabel,
   onAction,
+  busy = false,
 }: Readonly<{
   message: string;
   actionLabel?: string;
   onAction?: () => void;
+  busy?: boolean;
 }>) {
   return (
     <View
@@ -456,7 +477,11 @@ export function ConnectionBanner({
       style={styles.banner}
     >
       <Text style={styles.bannerText}>{message}</Text>
-      {actionLabel && onAction ? (
+      {busy ? (
+        <View style={styles.bannerAction}>
+          <LoadingDots color={colors.warningFg} size={6} label="Checking" />
+        </View>
+      ) : actionLabel && onAction ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
@@ -530,15 +555,21 @@ export function ReadyPills({
             { backgroundColor: item.ready ? colors.winBg : colors.disabledBg },
           ]}
         >
-          <Text
-            style={[
-              styles.pillText,
-              { color: item.ready ? colors.winFg : colors.disabledFg },
-            ]}
-          >
-            {item.ready ? "✓ " : "… "}
-            {item.label}
-          </Text>
+          <View style={styles.pillRow}>
+            {item.ready ? (
+              <Text style={[styles.pillText, { color: colors.winFg }]}>✓</Text>
+            ) : (
+              <LoadingDots color={colors.disabledFg} size={4} label="Waiting" />
+            )}
+            <Text
+              style={[
+                styles.pillText,
+                { color: item.ready ? colors.winFg : colors.disabledFg },
+              ]}
+            >
+              {item.label}
+            </Text>
+          </View>
         </View>
       ))}
     </View>
@@ -793,6 +824,8 @@ export function GuessBoard({
 }
 
 const styles = StyleSheet.create({
+  buttonLoading: { alignItems: "center", height: 26, justifyContent: "center" },
+  pillRow: { alignItems: "center", flexDirection: "row", gap: 6 },
   track: { flexDirection: "row", gap: 3, height: 6 },
   trackSegment: { borderRadius: 3, flex: 1 },
   strip: { gap: space.sm, paddingVertical: space.sm },

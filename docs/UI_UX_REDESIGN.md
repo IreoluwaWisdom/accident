@@ -46,6 +46,11 @@ Spec: `Accident_UI_UX_Design_Brief.md`. Game rules, solver, store and API are un
 - Built on React Native's `PanResponder` (no new dependency). The gesture claims the touch on keys and filled slots, so touching the keypad does not scroll the page. Screen readers use the standard "activate" action instead of dragging.
 - Not yet checked on a physical device; check Android scrolling conflicts and the drop targets on the smallest screen.
 
+## Loading states
+
+- `src/components/loaders.tsx`: `TileLoader` (three question tiles bobbing, for full-screen waits), `LoadingDots` (buttons, waiting cards, ready pills), `SyncBar` (thin sliding line for background reconnects). Native driver, static under reduce-motion, each with a screen-reader label.
+- Replaced text such as "Reconnecting…", "Saving…", "Locking…", "Creating…" and "Loading your local game…". Buttons take a `loading` prop (dots in place of the label, presses ignored, `busy` announced). The friend room's reconnect shows `SyncBar` instead of a text banner; a pending-request banner keeps its Retry action and shows dots while checking.
+
 ## Not yet done
 
 - Friend flow has only been type-checked and exported, not run against staging or on two devices.

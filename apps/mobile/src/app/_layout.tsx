@@ -1,8 +1,9 @@
 import { Stack } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { ActionButton, Page, PageTitle, Panel } from "../components/game-ui";
+import { CenteredLoader } from "../components/loaders";
 import { colors } from "../theme";
 import { LocalStoreError } from "../features/local/local-data";
 import {
@@ -16,9 +17,9 @@ function AppRoutes() {
 
   if (snapshot.status === "loading") {
     return (
-      <Page>
-        <PageTitle title="Loading your local game…" />
-      </Page>
+      <View style={styles.loading}>
+        <CenteredLoader label="Loading your game" />
+      </View>
     );
   }
 
@@ -109,6 +110,7 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
+  loading: { backgroundColor: colors.canvas, flex: 1 },
   body: {
     color: "#41473c",
     fontSize: 16,

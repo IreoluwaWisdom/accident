@@ -323,7 +323,8 @@ export default function PlayScreen() {
           />
           <View style={styles.guessButton}>
             <PrimaryButton
-              title={submitting ? "Saving…" : "Guess"}
+              title="Guess"
+              loading={submitting}
               onPress={() => void submit()}
               disabled={submitting || !complete || alreadyGuessed}
             />
