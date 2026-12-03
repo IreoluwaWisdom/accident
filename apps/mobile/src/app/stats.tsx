@@ -1,11 +1,14 @@
-import { Alert, Text } from "react-native";
+import { useRouter } from "expo-router";
+import { Alert, StyleSheet, Text, View } from "react-native";
 
 import { LEVELS } from "@accident/game-core";
 
-import { ActionButton, Page, PageTitle, Panel } from "../components/game-ui";
+import { AppHeader, ScreenShell, TextAction } from "../components/ui";
 import { useLocalStore } from "../features/local/local-store-provider";
+import { colors, radius, space, type } from "../theme";
 
 export default function StatsScreen() {
+  const router = useRouter();
   const { snapshot, store } = useLocalStore();
   const data = snapshot.data;
   if (!data) {
@@ -24,19 +27,19 @@ export default function StatsScreen() {
 
   function confirmReset(): void {
     Alert.alert(
-      "Reset statistics?",
-      "This clears match totals and best attempts. Tutorial completion and unlocked levels will stay. This cannot be undone.",
+      "Reset records?",
+      "This clears match totals and best attempts. Unlocked levels stay. This cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Reset statistics",
+          text: "Reset records",
           style: "destructive",
           onPress: () => {
             store.resetStats().catch((error: unknown) => {
               console.error("Unable to reset Accident statistics", error);
               Alert.alert(
                 "Could not reset",
-                "Statistics could not be saved. Your existing progress is unchanged.",
+                "Records could not be saved. Your existing progress is unchanged.",
               );
             });
           },
@@ -46,51 +49,140 @@ export default function StatsScreen() {
   }
 
   return (
-    <Page>
-      <PageTitle
-        title="Statistics"
-        subtitle="Your match results are stored only on this device."
+    <ScreenShell>
+      <AppHeader
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace("/")
+        }
       />
-      <Panel>
-        <Text style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}>
-          All numeric levels
+      <Text accessibilityRole="header" style={styles.heading}>
+        My records
+      </Text>
+      <Text style={styles.sub}>Stored only on this device.</Text>
+
+      {totals.gamesPlayed === 0 ? (
+        <Text style={styles.empty}>
+          No matches yet. Finish one and your records will show up here.
         </Text>
-        <Text>{totals.gamesPlayed} matches played</Text>
-        <Text>
-          {totals.wins} wins · {totals.draws} draws · {totals.losses} losses
-        </Text>
-      </Panel>
-      {LEVELS.filter((level) => level.progression === "standard").map(
-        (level) => {
-          const stats = data.stats.byLevel[level.id];
-          return (
-            <Panel key={level.id}>
-              <Text
-                style={{ color: "#20251d", fontSize: 18, fontWeight: "700" }}
-              >
-                {level.label}
-              </Text>
-              <Text>
-                {data.unlockedLevelIds.includes(level.id)
-                  ? "Unlocked"
-                  : "Locked"}
-              </Text>
-              <Text>
-                {stats?.gamesPlayed ?? 0} matches · {stats?.wins ?? 0} wins ·{" "}
-                {stats?.draws ?? 0} draws · {stats?.losses ?? 0} losses
-              </Text>
-              <Text>
-                Best solved attempt:{" "}
-                {stats?.bestSolvedAttempts === null ||
-                stats?.bestSolvedAttempts === undefined
-                  ? "—"
-                  : stats.bestSolvedAttempts}
-              </Text>
-            </Panel>
-          );
-        },
+      ) : (
+        <View
+          accessible
+          accessibilityLabel={`${totals.wins} wins, ${totals.draws} draws, ${totals.losses} losses`}
+          style={styles.totals}
+        >
+          {(
+            [
+              ["Wins", totals.wins],
+              ["Draws", totals.draws],
+              ["Losses", totals.losses],
+            ] as const
+          ).map(([label, value]) => (
+            <View key={label} style={styles.total}>
+              <Text style={styles.totalValue}>{value}</Text>
+              <Text style={styles.totalLabel}>{label}</Text>
+            </View>
+          ))}
+        </View>
       )}
-      <ActionButton title="Reset statistics" onPress={confirmReset} secondary />
-    </Page>
+
+      <View style={styles.list}>
+        {LEVELS.filter((level) => level.progression === "standard").map(
+          (level) => {
+            const stats = data.stats.byLevel[level.id];
+            const unlocked = data.unlockedLevelIds.includes(level.id);
+            const best = stats?.bestSolvedAttempts;
+            return (
+              <View
+                key={level.id}
+                style={[styles.row, !unlocked && styles.rowLocked]}
+                accessible
+                accessibilityLabel={`${level.label}. ${
+                  unlocked ? "Unlocked" : "Locked"
+                }. ${stats?.gamesPlayed ?? 0} matches. Best solve: ${
+                  best === null || best === undefined
+                    ? "none yet"
+                    : `${best} guesses`
+                }.`}
+              >
+                <View style={styles.rowMain}>
+                  <Text style={styles.levelName}>{level.label}</Text>
+                  <Text style={styles.levelMeta}>
+                    {unlocked
+                      ? `${stats?.wins ?? 0}W · ${stats?.draws ?? 0}D · ${
+                          stats?.losses ?? 0
+                        }L`
+                      : "Locked"}
+                  </Text>
+                </View>
+                <View style={styles.best}>
+                  <Text style={styles.bestValue}>
+                    {best === null || best === undefined ? "—" : best}
+                  </Text>
+                  <Text style={styles.totalLabel}>best</Text>
+                </View>
+              </View>
+            );
+          },
+        )}
+      </View>
+
+      <TextAction title="Reset records" onPress={confirmReset} />
+    </ScreenShell>
   );
 }
+
+const styles = StyleSheet.create({
+  heading: {
+    color: colors.ink,
+    fontSize: type.heading,
+    fontWeight: "800",
+    marginTop: space.sm,
+  },
+  sub: {
+    color: colors.mutedText,
+    fontSize: type.body,
+    marginBottom: space.lg,
+    marginTop: space.xs,
+  },
+  empty: {
+    color: colors.mutedText,
+    fontSize: type.body,
+    lineHeight: 23,
+    marginBottom: space.lg,
+  },
+  totals: {
+    flexDirection: "row",
+    gap: space.xl,
+    marginBottom: space.xl,
+  },
+  total: { alignItems: "flex-start" },
+  totalValue: {
+    color: colors.ink,
+    fontSize: 36,
+    fontVariant: ["tabular-nums"],
+    fontWeight: "800",
+  },
+  totalLabel: { color: colors.mutedText, fontSize: 13 },
+  list: { gap: space.md, marginBottom: space.lg },
+  row: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    flexDirection: "row",
+    minHeight: 72,
+    padding: space.lg,
+  },
+  rowLocked: { backgroundColor: colors.disabledBg },
+  rowMain: { flex: 1, gap: 2 },
+  levelName: { color: colors.ink, fontSize: 18, fontWeight: "800" },
+  levelMeta: { color: colors.mutedText, fontSize: 14 },
+  best: { alignItems: "center" },
+  bestValue: {
+    color: colors.ink,
+    fontSize: 24,
+    fontVariant: ["tabular-nums"],
+    fontWeight: "800",
+  },
+});
