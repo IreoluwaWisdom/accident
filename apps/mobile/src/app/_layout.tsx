@@ -1,10 +1,15 @@
-import { Stack } from "expo-router";
 import type { ErrorBoundaryProps } from "expo-router";
+import { Stack } from "expo-router/js-stack";
+import type {
+  StackCardStyleInterpolator,
+  StackNavigationOptions,
+} from "expo-router/js-stack";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Easing, StyleSheet, Text, View } from "react-native";
 
 import { ActionButton, Page, PageTitle, Panel } from "../components/game-ui";
 import { CenteredLoader } from "../components/loaders";
+import { useReducedMotion } from "../lib/motion";
 import { colors } from "../theme";
 import { LocalStoreError } from "../features/local/local-data";
 import {
@@ -12,8 +17,61 @@ import {
   useLocalStore,
 } from "../features/local/local-store-provider";
 
+// Keep every animation reference stable. The outgoing and incoming cards share
+// the same canvas, so the crossfade cannot reveal a white or black frame.
+const crossfadeCard: StackCardStyleInterpolator = ({
+  current,
+  next,
+}) => ({
+  cardStyle: {
+    opacity: next
+      ? next.progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [1, 0],
+          extrapolate: "clamp",
+        })
+      : current.progress,
+    transform: [
+      {
+        translateY: current.progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [2, 0],
+          extrapolate: "clamp",
+        }),
+      },
+    ],
+  },
+});
+
+const screenOptions: StackNavigationOptions = {
+  headerShown: false,
+  animationTypeForReplace: "push",
+  cardOverlayEnabled: false,
+  cardShadowEnabled: false,
+  cardStyle: { backgroundColor: colors.canvas },
+  cardStyleInterpolator: crossfadeCard,
+  detachPreviousScreen: false,
+  gestureEnabled: false,
+  transitionSpec: {
+    open: {
+      animation: "timing",
+      config: { duration: 240, easing: Easing.bezier(0.4, 0, 0.2, 1) },
+    },
+    close: {
+      animation: "timing",
+      config: { duration: 240, easing: Easing.bezier(0.4, 0, 0.2, 1) },
+    },
+  },
+};
+
+const reducedMotionScreenOptions: StackNavigationOptions = {
+  ...screenOptions,
+  animation: "none",
+};
+
 function AppRoutes() {
   const { snapshot, store } = useLocalStore();
+  const reducedMotion = useReducedMotion();
   const [actionError, setActionError] = useState<string | null>(null);
 
   if (snapshot.status === "loading") {
@@ -94,12 +152,10 @@ function AppRoutes() {
 
   return (
     <Stack
-      screenOptions={{
-        headerShown: false,
-        animation: "fade",
-        animationDuration: 180,
-        contentStyle: { backgroundColor: colors.canvas },
-      }}
+      detachInactiveScreens={false}
+      screenOptions={
+        reducedMotion ? reducedMotionScreenOptions : screenOptions
+      }
     />
   );
 }
