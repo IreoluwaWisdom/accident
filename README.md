@@ -1,41 +1,201 @@
 # Accident
 
-Accident is an Android-first deduction game based on Dead and Injured (Bulls and
-Cows). The product requirements and engineering plan live in
-[`docs/accident-prd-and-engineering-plan-v1.1.md`](docs/accident-prd-and-engineering-plan-v1.1.md).
+**Think twice. Guess right.**
 
-## Requirements
+Accident is an Android-first competitive deduction game inspired by the classic Dead and Injured (Bulls and Cows) game.
+
+Players compete to uncover secret codes through logical reasoning, strategic guesses and automatically calculated feedback. Play against a mathematically designed computer opponent entirely offline, or challenge a friend to a fair online match.
+
+Built for the **Mavuly Hackathon 2026 — Game Track**.
+
+## Features
+
+- **Offline gameplay:** Play against the computer without an internet connection.
+- **Controlled deduction:** The computer follows a mathematically validated guessing path, giving human players the opportunity to win through reasoning or luck.
+- **Progressive difficulty:** Challenge yourself with three, four and five-digit secret codes.
+- **Online multiplayer:** Create private rooms and challenge friends using invitation codes.
+- **Fair competition:** Both players' secrets are locked before gameplay, with automatically calculated feedback and server-authoritative results.
+- **Interactive tutorial:** Learn the rules through guided practice.
+- **Resumable matches:** Continue interrupted games without losing progress.
+- **Reconnection support:** Recover online matches following temporary connectivity interruptions.
+- **Mobile-first experience:** Designed for intuitive navigation, accessible controls and focused gameplay.
+
+## Download
+
+The Android release was built using Expo Application Services (EAS) and tested on physical Android devices.
+
+**[View and download the latest Android build on EAS](https://expo.dev/accounts/ireoluwawisdom/projects/accident/builds/b29375cb-10cf-487e-86ae-e47c55a1d900)**
+
+The hackathon release is distributed directly through EAS. Google Play Store publication is planned for a future release.
+
+## How to Play
+
+Each player selects a secret code containing distinct digits. Players attempt to discover their opponent's code using feedback from each guess.
+
+- **Dead:** A correct digit in the correct position.
+- **Injured:** A correct digit in the wrong position.
+
+For example:
+
+| Secret | Guess | Feedback |
+|---|---|---|
+| 1964 | 2604 | 1 Dead, 1 Injured |
+
+Use the accumulated clues to eliminate possibilities and uncover the secret before your opponent.
+
+### Difficulty Levels
+
+| Level | Code length | Computer finishing target |
+|---|---:|---:|
+| Rookie | 3 digits | 6 rounds |
+| Challenger | 4 digits | 7 rounds |
+| Expert | 5 digits | 7 rounds |
+
+Computer finishing targets are subject to strategy certification. Where a certified strategy is unavailable, Accident provides an explicitly labelled fixed-code benchmark challenge.
+
+Mixed alphanumeric difficulty is reserved for a future release.
+
+### Computer Opponent
+
+Accident introduces a controlled-deduction mechanism designed to prevent the computer from winning prematurely through luck.
+
+At the beginning of a match, the computer's planning engine maps a certified, deliberately long deduction path onto the player's locked secret using bijective symbol relabelling.
+
+The computer submits genuine guesses while progressively narrowing the possible answers. Every clue is independently calculated by the shared game engine.
+
+The player can win before the computer reaches its designated finishing round.
+
+Neither secret changes during gameplay, and no feedback or match result is fabricated.
+
+### Multiplayer
+
+Players create or join private rooms, independently choose their secrets and compete under equal-round rules.
+
+The backend acts as the trusted referee by:
+
+- Privately storing and locking both secrets.
+- Validating submitted guesses.
+- Automatically calculating Dead and Injured feedback.
+- Resolving rounds after both players have submitted their guesses.
+- Determining the winner or draw.
+- Preventing duplicate accepted submissions.
+- Supporting reconnection and safe retries.
+
+No player can modify their locked secret or provide dishonest feedback.
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Mobile application | React Native, Expo, Expo Router |
+| Programming language | TypeScript |
+| Backend | Node.js, Express |
+| Database | Supabase PostgreSQL |
+| Authentication | Supabase Anonymous Auth |
+| Game engine | Platform-neutral TypeScript |
+| Computer opponent | Minimax strategy generation and controlled deduction |
+| Android builds | Expo Application Services |
+| Package management | npm workspaces |
+
+## Project Architecture
+
+The project uses a modular monorepo architecture with shared game rules and API contracts.
+
+```text
+accident/
+├── apps/
+│   ├── mobile/
+│   └── api/
+├── packages/
+│   ├── game-core/
+│   ├── solver/
+│   └── contracts/
+├── supabase/
+│   └── migrations/
+├── docs/
+└── package.json
+```
+
+- `apps/mobile`: Android-first React Native application.
+- `apps/api`: Server-authoritative multiplayer API.
+- `packages/game-core`: Shared rules, scoring, validation and game-state logic.
+- `packages/solver`: Strategy generation, controlled deduction and certification.
+- `packages/contracts`: Shared API contracts and response types.
+- `supabase/migrations`: Private friend-room database schema and setup instructions.
+- `docs`: Product requirements, architecture, development plans and validation reports.
+
+The mobile application and backend share a common rules engine to maintain consistent gameplay behaviour.
+
+## Development Requirements
 
 - Node.js 24 (see `.nvmrc`)
 - npm 11
-- Android Studio/emulator or an Android device for native testing
+- Expo Go, an Android emulator or a physical Android device
+- Supabase project for online multiplayer development
 
-## Setup
+## Getting Started
+
+Clone the repository and install dependencies:
 
 ```sh
 npm ci
 ```
 
-Copy `.env.example` to `.env` only when local environment values are needed.
-The API health endpoint runs without Supabase or database credentials. Friend
-rooms require the Supabase staging project, the restricted database login and
-the server-only variables documented in
-[`supabase/migrations/README.md`](supabase/migrations/README.md).
-The mobile friend flow additionally needs the `EXPO_PUBLIC_API_URL`,
-`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` values
-shown in `.env.example`, plus anonymous sign-in enabled in Supabase Auth.
+Copy `.env.example` to `.env` when local environment configuration is required.
 
-## Development
+The API health endpoint can run without Supabase or database credentials.
+
+Online friend rooms require a configured Supabase project, restricted database credentials and the server-side environment variables documented in the [database migration guide](supabase/migrations/README.md).
+
+The mobile multiplayer flow requires:
+
+```env
+EXPO_PUBLIC_API_URL=
+EXPO_PUBLIC_SUPABASE_URL=
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+```
+
+Anonymous sign-in must also be enabled in Supabase Auth.
+
+Database credentials, privileged keys and server-only secrets must never be included in mobile environment variables or committed to the repository.
+
+### Run the Mobile Application
 
 ```sh
 npm run dev:mobile
+```
+
+Open the application using Expo Go or a compatible development build.
+
+### Run the Backend API
+
+```sh
 npm run dev:api
 ```
 
-The mobile app starts in Expo Go or a development build. The API listens on
-`http://localhost:3000` by default; `GET /health` is its initial smoke endpoint.
+The API listens on `http://localhost:3000` by default.
 
-## Quality checks
+Health endpoint:
+
+```http
+GET /health
+```
+
+For physical-device testing against a locally running API, configure the mobile API URL using your computer's accessible LAN IP address rather than `localhost`.
+
+## Android Build
+
+The Android build profiles are configured in [`apps/mobile/eas.json`](apps/mobile/eas.json).
+
+The project supports internal APK distribution and production Android App Bundles through Expo EAS.
+
+The latest release build is available on the [EAS build page](https://expo.dev/accounts/ireoluwawisdom/projects/accident/builds/b29375cb-10cf-487e-86ae-e47c55a1d900).
+
+Before publishing subsequent releases to Google Play, review the application identifier, signing configuration and production environment.
+
+## Testing and Code Quality
+
+Run the following commands from the repository root:
 
 ```sh
 npm run lint
@@ -44,36 +204,87 @@ npm run typecheck
 npm test
 ```
 
-## Android preview
+The project includes automated validation covering:
 
-`apps/mobile/eas.json` contains an internal APK preview profile. An EAS account,
-an initialized EAS project, a staging API and a reviewed Android application ID
-are still required before producing a distributable build. The current Android
-ID is a development placeholder and must be checked/replaced before release.
+- Game rules and feedback calculation.
+- Secret-code validation.
+- Solver certification.
+- Controlled-deduction strategies.
+- API behaviour.
+- Local persistence.
+- Multiplayer request handling.
 
-## Workspace
+Solver certification methodology and measurements are documented in [`docs/SOLVER_REPORT.md`](docs/SOLVER_REPORT.md).
 
-- `apps/mobile`: Expo Router / React Native application
-- `apps/api`: Express API shell
-- `packages/game-core`: platform-neutral, tested rules engine
-- `packages/solver`: solver boundary for offline strategy generation
-- `packages/contracts`: shared API contracts
-- `supabase/migrations`: private friend-room database migration and setup guide
-- `docs`: product specification, rules, architecture and implementation status
+### Hackathon Release Validation
 
-## Current gameplay
+| Feature | Status |
+|---|---|
+| Android release build | Completed |
+| Physical Android testing | Verified |
+| Offline gameplay | Verified |
+| Computer opponent | Implemented |
+| Online friend matches | Verified |
+| Android distribution through EAS | Available |
+| Google Play Store publication | Planned |
+| Mixed alphanumeric difficulty | Planned |
 
-The mobile app includes an offline tutorial and resumable controlled computer
-duels for the Rookie, Challenger and Expert numeric levels. Each enabled level
-uses a certified minimax hard path mapped bijectively to the human's locked
-secret; both sides receive clues scored by the shared game core. If a level has
-no supported certified path, setup offers the clearly labelled fixed-code
-benchmark fallback. Plans and progress are stored on-device. The friend-room
-client now includes anonymous sign-in, create/join, reconnect and server-driven
-match screens. It requires staging configuration and has not yet passed
-two-device physical testing; Cipher remains unavailable in the app.
+## Design Philosophy
 
-Run `npm test` for the game-core, solver certification, API and local
-persistence suites. The solver's certification scope and measurements are
-recorded in [`docs/SOLVER_REPORT.md`](docs/SOLVER_REPORT.md). Android
-emulator/device, airplane-mode and back-navigation checks remain pending.
+Accident is designed around a simple principle:
+
+**The challenge should be solving the code, not navigating the interface.**
+
+The experience prioritises:
+
+- Clear visual hierarchy.
+- Minimal cognitive overload.
+- Tactile number-entry interactions.
+- Understandable feedback.
+- Focused gameplay.
+- Accessible controls.
+- Lightweight mobile performance.
+- Low dependence on internet connectivity.
+
+## Monetisation Strategy
+
+Accident adopts a free-to-play business model focused on accessibility, retention and fair competition.
+
+Planned revenue streams include:
+
+- **Rewarded advertisements:** Optional advertisements in exchange for cosmetic rewards.
+- **Between-match advertisements:** Carefully placed advertisements that do not interrupt active gameplay.
+- **Accident Plus:** A proposed one-time premium upgrade providing an ad-free experience and exclusive customisation options.
+- **Cosmetic purchases:** Premium themes, number tiles, sound effects and victory animations.
+- **Sponsored challenges:** Branded competitions and puzzle challenges as the player base grows.
+- **Educational partnerships:** Logic and deduction competitions for schools and learning communities.
+
+All core gameplay and multiplayer functionality will remain accessible without payment. Players will never be able to purchase a competitive advantage.
+
+Monetisation integrations are planned for subsequent releases and are not active in the hackathon build.
+
+## Future Roadmap
+
+- Google Play Store publication.
+- Alphanumeric difficulty levels.
+- Daily challenges and streaks.
+- Additional cosmetic themes.
+- Premium upgrades and optional advertising.
+- Competitive leaderboards and public matchmaking.
+- Sponsored competitions.
+
+## Documentation
+
+The complete product requirements and engineering implementation plan are available in:
+
+- [Product Requirements and Engineering Plan](docs/accident-prd-and-engineering-plan-v1.1.md)
+- [Solver Certification Report](docs/SOLVER_REPORT.md)
+- [Database Migration and Setup Guide](supabase/migrations/README.md)
+
+Additional architecture, gameplay and implementation documentation can be found in the `docs` directory.
+
+---
+
+**Accident — Think twice. Guess right.**
+
+Built for Mavuly Hackathon 2026.
