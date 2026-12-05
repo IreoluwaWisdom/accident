@@ -23,6 +23,21 @@ test("tapping fills slots left to right", () => {
   assert.equal(isComplete(slots), false);
 });
 
+test("rapid sequential taps always commit to the next empty slot", () => {
+  let slots = emptySlots(4);
+  for (const symbol of ["0", "6", "2", "9"]) {
+    slots = appendSymbol(slots, symbol, null);
+  }
+  assert.deepEqual(slots, ["0", "6", "2", "9"]);
+});
+
+test("manual targeting applies once, then entry returns to the first gap", () => {
+  let slots = appendSymbol(emptySlots(4), "6", 2);
+  slots = appendSymbol(slots, "0", null);
+  slots = appendSymbol(slots, "2", null);
+  assert.deepEqual(slots, ["0", "2", "6", null]);
+});
+
 test("a selected empty slot receives the next tapped digit", () => {
   const slots = appendSymbol(emptySlots(4), "5", 2);
   assert.deepEqual(slots, [null, null, "5", null]);

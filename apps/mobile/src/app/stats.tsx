@@ -9,6 +9,7 @@ import {
   AppHeader,
   ConfirmSheet,
   ScreenShell,
+  StateCard,
   TextAction,
 } from "../components/ui";
 import { useLocalStore } from "../features/local/local-store-provider";
@@ -67,9 +68,11 @@ export default function StatsScreen() {
       <Text style={styles.sub}>Stored only on this device.</Text>
 
       {totals.gamesPlayed === 0 ? (
-        <Text style={styles.empty}>
-          No matches yet. Finish one and your records will show up here.
-        </Text>
+        <StateCard
+          symbol="0"
+          title="No matches yet"
+          message="Finish your first duel and your wins, draws, losses, and best solves will appear here."
+        />
       ) : (
         <View
           accessible
@@ -160,12 +163,6 @@ const styles = StyleSheet.create({
     fontSize: type.body,
     marginBottom: space.lg,
     marginTop: space.xs,
-  },
-  empty: {
-    color: colors.mutedText,
-    fontSize: type.body,
-    lineHeight: 23,
-    marginBottom: space.lg,
   },
   totals: {
     flexDirection: "row",

@@ -5,13 +5,14 @@ import { StyleSheet, Text, View } from "react-native";
 import { LEVELS, isValidCode } from "@accident/game-core";
 import { SolverError } from "@accident/solver";
 
-import { Page, PageTitle, ActionButton } from "../components/game-ui";
+import { Page, ActionButton } from "../components/game-ui";
 import {
   AppHeader,
   IconButton,
   PrimaryButton,
   ScreenShell,
   SecondaryButton,
+  StateCard,
   TextAction,
 } from "../components/ui";
 import { colors, space, type } from "../theme";
@@ -40,11 +41,16 @@ export default function SetupScreen() {
   if (!level) {
     return (
       <Page>
-        <PageTitle title="Level unavailable" />
-        <ActionButton
-          title="Back to levels"
-          onPress={() => router.replace("/difficulty")}
-        />
+        <StateCard
+          symbol="?"
+          title="Level unavailable"
+          message="That level is not available in this version of Accident. Choose one of the supported levels to continue."
+        >
+          <ActionButton
+            title="Back to levels"
+            onPress={() => router.replace("/difficulty")}
+          />
+        </StateCard>
       </Page>
     );
   }

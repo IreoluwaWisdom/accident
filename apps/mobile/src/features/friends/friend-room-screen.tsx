@@ -30,6 +30,7 @@ import {
   ScreenShell,
   SecondaryButton,
   SegmentedControl,
+  StateCard,
   TextAction,
   Tile,
   UtilityKey,
@@ -454,14 +455,16 @@ export default function FriendRoomScreen() {
     return (
       <ScreenShell>
         {headerBack}
-        <Text accessibilityRole="header" style={styles.heading}>
-          Room unavailable
-        </Text>
-        <Text style={styles.body}>This room link is invalid.</Text>
-        <PrimaryButton
-          title="Back to friend play"
-          onPress={() => router.replace("/friends")}
-        />
+        <StateCard
+          symbol="?"
+          title="Room unavailable"
+          message="This room link is invalid. Return to friend play to create a room or join with a six-character code."
+        >
+          <PrimaryButton
+            title="Back to friend play"
+            onPress={() => router.replace("/friends")}
+          />
+        </StateCard>
       </ScreenShell>
     );
   }
@@ -479,15 +482,12 @@ export default function FriendRoomScreen() {
     return (
       <ScreenShell>
         {headerBack}
-        <Text accessibilityRole="header" style={styles.heading}>
-          Room unavailable
-        </Text>
-        {error ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
-        <View style={styles.actions}>
+        <StateCard
+          symbol="!"
+          title="Room unavailable"
+          message={error ?? "The latest room state could not be loaded."}
+          tone="warning"
+        >
           <PrimaryButton
             title="Try again"
             onPress={() => void loadRoom()}
@@ -497,7 +497,7 @@ export default function FriendRoomScreen() {
             title="Back to friend play"
             onPress={() => router.replace("/friends")}
           />
-        </View>
+        </StateCard>
       </ScreenShell>
     );
   }
@@ -604,27 +604,38 @@ export default function FriendRoomScreen() {
       : null;
     const rematchable =
       snapshot.status === "completed" || snapshot.status === "resigned";
+    const interrupted =
+      snapshot.status === "cancelled" || snapshot.status === "expired";
     const shown =
       resultView === "you" ? resolvedHistory.own : resolvedHistory.opponent;
     return (
       <ScreenShell>
         <AppHeader onBack={() => router.replace("/")} backLabel="Home" />
         {banner}
-        <FadeIn style={styles.top} duration={300} distance={6}>
-          <Text
-            accessibilityRole="header"
-            style={[styles.headline, { color: outcome.color }]}
-          >
-            {outcome.title}
-          </Text>
-          <Text style={styles.body}>{outcome.detail}</Text>
-          {snapshot.resolvedRounds.length > 0 ? (
-            <Text style={styles.meta}>
-              {snapshot.resolvedRounds.length}{" "}
-              {snapshot.resolvedRounds.length === 1 ? "round" : "rounds"}
+        {interrupted ? (
+          <StateCard
+            symbol={snapshot.status === "cancelled" ? "×" : "⌛"}
+            title={outcome.title.replace(/\.$/, "")}
+            message={outcome.detail}
+            tone="warning"
+          />
+        ) : (
+          <FadeIn style={styles.top} duration={300} distance={6}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.headline, { color: outcome.color }]}
+            >
+              {outcome.title}
             </Text>
-          ) : null}
-        </FadeIn>
+            <Text style={styles.body}>{outcome.detail}</Text>
+            {snapshot.resolvedRounds.length > 0 ? (
+              <Text style={styles.meta}>
+                {snapshot.resolvedRounds.length}{" "}
+                {snapshot.resolvedRounds.length === 1 ? "round" : "rounds"}
+              </Text>
+            ) : null}
+          </FadeIn>
+        )}
         {secrets ? (
           <View style={styles.secrets}>
             {secrets.map(([label, code]) => (
@@ -665,7 +676,18 @@ export default function FriendRoomScreen() {
         ) : null}
         {feedback}
         <View style={styles.actions}>
-          {rematchable ? (
+          {interrupted ? (
+            <>
+              <PrimaryButton
+                title="Create or join a room"
+                onPress={() => router.replace("/friends")}
+              />
+              <SecondaryButton
+                title="Back home"
+                onPress={() => router.replace("/")}
+              />
+            </>
+          ) : rematchable ? (
             <PrimaryButton
               title="Rematch"
               loading={busy}
@@ -674,13 +696,15 @@ export default function FriendRoomScreen() {
               disabled={!canMutate}
             />
           ) : null}
-          <View style={styles.links}>
-            <TextAction title="Home" onPress={() => router.replace("/")} />
-            <TextAction
-              title="Friend play"
-              onPress={() => router.replace("/friends")}
-            />
-          </View>
+          {!interrupted ? (
+            <View style={styles.links}>
+              <TextAction title="Home" onPress={() => router.replace("/")} />
+              <TextAction
+                title="Friend play"
+                onPress={() => router.replace("/friends")}
+              />
+            </View>
+          ) : null}
         </View>
       </ScreenShell>
     );

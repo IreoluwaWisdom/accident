@@ -265,6 +265,58 @@ export function TextAction({
   );
 }
 
+/** A compact, purposeful home for empty, unavailable, and interrupted states. */
+export function StateCard({
+  symbol,
+  title,
+  message,
+  tone = "neutral",
+  children,
+}: Readonly<{
+  symbol: string;
+  title: string;
+  message: string;
+  tone?: "neutral" | "warning";
+  children?: ReactNode;
+}>) {
+  const warning = tone === "warning";
+  return (
+    <FadeIn duration={220} distance={4}>
+      <View style={[styles.stateCard, warning && styles.stateCardWarning]}>
+        <View
+          style={[
+            styles.stateSymbol,
+            warning && styles.stateSymbolWarning,
+          ]}
+        >
+          <Text
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={[
+              styles.stateSymbolText,
+              warning && styles.stateSymbolTextWarning,
+            ]}
+          >
+            {symbol}
+          </Text>
+        </View>
+        <View
+          accessible
+          accessibilityLabel={`${title}. ${message}`}
+          accessibilityRole={warning ? "alert" : undefined}
+          style={styles.stateCopy}
+        >
+          <Text accessibilityRole="header" style={styles.stateTitle}>
+            {title}
+          </Text>
+          <Text style={styles.stateMessage}>{message}</Text>
+        </View>
+        {children ? <View style={styles.stateActions}>{children}</View> : null}
+      </View>
+    </FadeIn>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Tiles, slots and keypad                                             */
 /* ------------------------------------------------------------------ */
@@ -1046,6 +1098,42 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     textDecorationLine: "underline",
   },
+  stateCard: {
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radius.sheet,
+    borderWidth: 1,
+    gap: space.lg,
+    padding: space.xl,
+  },
+  stateCardWarning: { backgroundColor: colors.warningBg },
+  stateSymbol: {
+    alignItems: "center",
+    backgroundColor: colors.disabledBg,
+    borderRadius: 32,
+    height: 64,
+    justifyContent: "center",
+    width: 64,
+  },
+  stateSymbolWarning: { backgroundColor: colors.surface },
+  stateSymbolText: { color: colors.ink, fontSize: 30, fontWeight: "700" },
+  stateSymbolTextWarning: { color: colors.warningFg },
+  stateCopy: { alignItems: "center", gap: space.sm },
+  stateTitle: {
+    color: colors.ink,
+    fontSize: 24,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  stateMessage: {
+    color: colors.mutedText,
+    fontSize: type.body,
+    lineHeight: 23,
+    maxWidth: 360,
+    textAlign: "center",
+  },
+  stateActions: { alignSelf: "stretch", gap: space.sm, paddingTop: space.xs },
 
   tile: {
     alignItems: "center",
