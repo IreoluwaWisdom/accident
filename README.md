@@ -51,7 +51,9 @@ Built for the **Mavuly Hackathon 2026 — Game Track**.
 
 The Android release was built using Expo Application Services (EAS) and tested on physical Android devices.
 
-**[View and download the latest Android build on EAS](https://expo.dev/accounts/ireoluwawisdom/projects/accident/builds/b29375cb-10cf-487e-86ae-e47c55a1d900)**
+**[Download Accident for Android](https://api.mavuly.com/api/v1/hackathon/launch/IRE7641?target=https%3A%2F%2Fexpo.dev%2Faccounts%2Fireoluwawisdom%2Fprojects%2Faccident%2Fbuilds%2Fb29375cb-10cf-487e-86ae-e47c55a1d900)**
+
+If the tracked download link is unavailable, use the [direct EAS build page](https://expo.dev/accounts/ireoluwawisdom/projects/accident/builds/b29375cb-10cf-487e-86ae-e47c55a1d900).
 
 The hackathon release is distributed directly through EAS. Google Play Store publication is planned for a future release.
 
