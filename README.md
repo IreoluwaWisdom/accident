@@ -8,6 +8,33 @@ Players compete to uncover secret codes through logical reasoning, strategic gue
 
 Built for the **Mavuly Hackathon 2026 — Game Track**.
 
+## Screenshots
+
+### Solo play
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="Accident home screen" width="220" />
+  <img src="docs/screenshots/difficulty.png" alt="Three difficulty levels" width="220" />
+  <img src="docs/screenshots/choose-secret.png" alt="Choose a secret code" width="220" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/solo-duel.png" alt="Offline computer duel with Dead and Injured clues" width="220" />
+  <img src="docs/screenshots/solo-result.png" alt="Solo duel ending in a draw" width="220" />
+</p>
+
+### Online multiplayer
+
+<p align="center">
+  <img src="docs/screenshots/friend-room.png" alt="Create or join a private friend room" width="220" />
+  <img src="docs/screenshots/friend-duel.png" alt="Live multiplayer deduction match" width="220" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/friend-win.png" alt="Host wins the fourth-round friend match" width="220" />
+  <img src="docs/screenshots/friend-loss.png" alt="Corresponding result on the second Android device" width="220" />
+</p>
+
 ## Features
 
 - **Offline gameplay:** Play against the computer without an internet connection.
